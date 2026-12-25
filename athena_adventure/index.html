@@ -2225,20 +2225,6 @@
             }
           } catch (e) {}
         },
-        readWindowName: function () {
-          try {
-            const wn = String(window.name || '');
-            const marker = SAVE_KEY + '::';
-            const idx = wn.indexOf(marker);
-            if (idx >= 0) return wn.slice(idx + marker.length);
-          } catch (e) {}
-          return null;
-        },
-        writeWindowName: function (raw) {
-          try {
-            window.name = SAVE_KEY + '::' + raw;
-          } catch (e) {}
-        },
         mergeParsed: function (parsed) {
           if (!parsed || typeof parsed !== 'object') return;
           if (parsed.best && typeof parsed.best === 'object') {
@@ -2685,65 +2671,6 @@
           }
         },
 
-        startSynthTrack: function (track) {
-          this.stopMusic();
-        },
-
-        setTrack: function (track) {
-          this.stopMusic();
-        },
-
-        startSynthTrack: function (track) {
-          if (!this.init()) return;
-
-          const trackGain = this.ctx.createGain();
-          trackGain.gain.value = 1;
-          trackGain.connect(this.musicGain);
-          this.activeTrackGain = trackGain;
-
-          const self = this;
-          let intervalMs = 420;
-          if (track === 'souls_epic') intervalMs = 235;
-          else if (track === 'souris') intervalMs = Math.round((60 / CharacterMusicThemes.souris.bpm / 2) * 1000);
-          else if (track === 'athena') intervalMs = Math.round((60 / CharacterMusicThemes.athena.bpm / 2) * 1000);
-
-          this.stepTimer = window.setInterval(function () {
-            if (SaveManager.data.muted || !self.ctx || self.ctx.state !== 'running') return;
-            if (self.currentTrack !== track || self.activeTrackGain !== trackGain) return;
-
-            if (track === 'souris' || track === 'athena') {
-              self.playCharacterStep(track, self.step);
-            } else if (track === 'peaceful') {
-              // Ana menü / intro müziği (değiştirilmeden korundu)
-              const mel = [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 523.25, 392.00, 440.00, 523.25, 659.25, 587.33];
-              const bass = [130.81, 130.81, 130.81, 130.81, 146.83, 146.83, 130.81, 130.81, 110.00, 110.00, 130.81, 146.83];
-              const i = self.step % mel.length;
-              self.tone(mel[i], 0.72, 'sine', 0.14, trackGain);
-              if (i % 2 === 0) self.tone(bass[i], 1.15, 'triangle', 0.1, trackGain);
-            } else {
-              // Black_Maliketh: Pontiff Sulyvahn esinli D-minör / Frigyan 3/4 koro
-              const choir = [293.66, 0, 349.23, 329.63, 293.66, 233.08, 220.00, 0, 293.66, 440.00, 349.23, 329.63];
-              const ostinato = [146.83, 146.83, 220.00, 146.83, 155.56, 146.83];
-              const i = self.step % choir.length;
-              self.tone(ostinato[self.step % ostinato.length], 0.22, 'sawtooth', 0.055, trackGain);
-              if (i % 6 === 0) {
-                self.tone(73.42, 1.5, 'sawtooth', 0.1, trackGain);
-                self.tone(110.0, 1.5, 'triangle', 0.07, trackGain);
-              }
-              if (choir[i] > 0) {
-                self.tone(choir[i], 0.65, 'triangle', 0.14, trackGain);
-                self.tone(choir[i] * 2, 0.55, 'sine', 0.07, trackGain);
-              }
-              if (self.step % 3 === 0) self.sfx(96, 38, 0.28, 'sine', 0.22, 0);
-              if (i === 0) {
-                self.tone(587.33, 1.8, 'sine', 0.06, trackGain);
-                self.tone(880.00, 1.2, 'sine', 0.035, trackGain);
-              }
-            }
-            self.step++;
-          }, intervalMs);
-        },
-
         setTrack: function (track) {
           this.startTrack(track);
         },
@@ -3061,51 +2988,9 @@
         return SaveManager.getSelectedAthenaTitleId() === 'ebedi_guzellik';
       }
 
-      function hasDoubleJumpAbility() {
-        if (window.VsManager && window.VsManager.active && window.VsManager.settings) {
-          return !!window.VsManager.settings.doubleJump;
-        }
-        if (state.selectedChar === 'athena') return getAthenaSelectedTitleIndex() >= 9;
-        if (state.selectedChar !== 'black_maliketh') return false;
-        return SaveManager.getSelectedMalikethTitleIndex() >= 7;
-      }
-
-      function hasFireballAbility() {
-        if (state.selectedChar !== 'black_maliketh') return false;
-        return SaveManager.getSelectedMalikethTitleIndex() >= 11;
-      }
-
-      function hasSnowflakeAbility() {
-        if (state.selectedChar !== 'athena') return false;
-        return getAthenaSelectedTitleIndex() >= 10;
-      }
-
-      function hasIceTriangleAbility() {
-        if (state.selectedChar !== 'athena') return false;
-        return getAthenaSelectedTitleIndex() >= 11;
-      }
-
-      function hasEternalReviveAbility() {
-        if (state.selectedChar !== 'athena') return false;
-        return getAthenaSelectedTitleIndex() >= 12;
-      }
-
-      function getTitleTierClass(tier) {
-        if (tier === 'lightning') return ' title-lightning';
-        if (tier === 'mythic') return ' title-mythic';
-        if (tier === 'eternal') return ' title-eternal';
-        if (tier === 'admin') return ' title-admin';
-        return '';
-      }
-
-      function hasGhostAbility() {
-        if (state.selectedChar !== 'black_maliketh') return false;
-        return SaveManager.getSelectedMalikethTitleIndex() >= 12;
-      }
-
       function isAthenaLadyForm() {
         if (state.selectedChar !== 'athena') return false;
-        return SaveManager.getSelectedAthenaTitleId() === 'leydi' || (state.testMode && SaveManager.getSelectedAthenaTitleId() === 'leydi');
+        return SaveManager.getSelectedAthenaTitleId() === 'leydi';
       }
 
       function hasDoubleJumpAbility() {
@@ -3142,6 +3027,7 @@
         if (tier === 'lightning') return ' title-lightning';
         if (tier === 'mythic') return ' title-mythic';
         if (tier === 'eternal') return ' title-eternal';
+        if (tier === 'admin') return ' title-admin';
         return '';
       }
 
@@ -6035,7 +5921,7 @@
         });
         bindSafe(dom.btnCafeModal, 'click', function () {
           if (!window.CloudAccount || !window.CloudAccount.isLoggedIn()) {
-            showToast('⚠️ Café\'yi görmek için giriş yapmalısın!');
+            showToast("⚠️ Café'yi görmek için giriş yapmalısın!");
             return;
           }
           if (dom.cafeModal) dom.cafeModal.classList.remove('hidden');
@@ -7575,10 +7461,11 @@
 
         async function fetchCafeFromServer(showLoading) {
           if (!isRealAccount(currentUser) || cafeFetching) return;
+          if (document.hidden) return;
           cafeFetching = true;
           if (showLoading) setCafeStatus('🟡 Sunucudan güncel konular alınıyor...', '#ffe066');
           try {
-            const res = await fetch(CAFE_REST_URL + '?pageSize=50', {
+            const res = await fetch(CAFE_REST_URL + '?pageSize=20', {
               method: 'GET',
               headers: await getFsAuthHeaders(false),
               cache: 'no-store'
@@ -7619,7 +7506,10 @@
             setCafeStatus('🟢 Canlı Sunucu Aktif • ' + cafeTopics.length + ' konu (' + tStr + ')', '#69db7c');
           } catch (err) {
             const code = (err && err.code) ? err.code : 'BAĞLANTI HATASI';
-            if (err && err.status === 403) {
+            if (err && err.status === 429) {
+              setCafeStatus('🟠 Firebase günlük ücretsiz kota doldu [429] — Bir süre sonra otomatik tekrar denenecek.', '#ffd43b');
+              stopCafeListener();
+            } else if (err && err.status === 403) {
               setCafeStatus('🔴 Sunucu İzin Hatası [403 PERMISSION_DENIED] — Firebase Firestore Rules iznini kontrol et!', '#ff6b6b');
             } else {
               setCafeStatus('🔴 Sunucu Hatası [' + code + ']', '#ff8787');
@@ -7640,7 +7530,7 @@
               return;
             }
             fetchCafeFromServer(false);
-          }, 2500);
+          }, 12000);
         }
 
         function renderCafeMessages(force, forceScroll) {
@@ -7765,6 +7655,9 @@
           if (elCheese) elCheese.textContent = '🧀 ...';
           if (elPts) elPts.textContent = '⭐ ...';
           if (elBS) elBS.textContent = '...';
+          if (elBA) elBA.textContent = '...';
+          if (elBM) elBM.textContent = '...';
+          modal.classList.remove('hidden');
           // Buluttan kullanıcının güncel istatistiklerini ve fare görünümünü çek (önce doğrudan REST API)
           try {
             let payload = null;
