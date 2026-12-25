@@ -3302,31 +3302,11 @@
         pts.push({ x: lx, y: ly });
         while (ly < viewH * 0.78) {
           ly += 36 + Math.random() * 34;
-          lx += (Math.random() - 0.5) * 62;
+          lx += (Math.random() - 0.5) * 68;
           pts.push({ x: lx, y: ly });
         }
         state.lightningPts = pts;
         MusicEngine.playThunder();
-      }
-
-      function spawnPopup(wx, h, text, color) {
-        state.popups.push({ wx: wx, wy: groundY(wx) - h, text: text, color: color || '#fff', life: 1.05, maxLife: 1.05 });
-      }
-
-      function spawnSnowBurst(wx, h, count, power) {
-        const wy = groundY(wx) - h;
-        for (let i = 0; i < count; i++) {
-          state.particles.push({
-            wx: wx + (Math.random() - 0.5) * 16,
-            wy: wy,
-            vx: (Math.random() - 0.7) * 150 * power,
-            vy: -40 - Math.random() * 145 * power,
-            r: 2.5 + Math.random() * 3.2,
-            life: 0.42 + Math.random() * 0.25,
-            maxLife: 0.67,
-            color: '#fff'
-          });
-        }
       }
 
       function spawnSparkBurst(wx, h, count, color) {
@@ -5584,6 +5564,12 @@
         syncSelectUI();
         updateHUD();
       };
+      window.startVsMatchAuto = function () {
+        try {
+          if (dom.vsModal) dom.vsModal.classList.add('hidden');
+          startGame(state.selectedChar);
+        } catch (e) {}
+      };
 
       window.VsManager = {
         active: false,
@@ -5599,6 +5585,7 @@
         onCloudSettingsUpdate: null,
         onCloudChatSend: null,
         onCloudMatchStart: null,
+        onCloudLeave: null,
         lastMatchStartId: '',
         chatMessages: [],
         lastCloudChatId: '',
@@ -5714,6 +5701,9 @@
           }
         },
         leaveRoom: function () {
+          if (typeof this.onCloudLeave === 'function') {
+            try { this.onCloudLeave(); } catch (e) {}
+          }
           if (this.channel) {
             try { this.channel.close(); } catch (e) {}
             this.channel = null;
@@ -5792,8 +5782,8 @@
           }
           this.role = 'guest';
           this.openChannel(code);
-          this.setStatus('✅ Odaya katıldın! Kod: ' + code + ' (' + this.getPlayerCount() + '/4)');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.remove('hidden');
+          this.setStatus('✅ Odaya katıldın! Kod: ' + code + ' (' + this.getPlayerCount() + '/4) — Kurucunun başlatması bekleniyor...');
+          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
         },
         tick: function (dt) {
           if (!this.active) return;
@@ -6555,7 +6545,12 @@
             footer.appendChild(nameSpan);
             const priceSpan = document.createElement('span');
             priceSpan.className = 'shop-item-price';
-            priceSpan.textContent = item.price > 0 ? ('🧀 ' + item.price) : 'Ücretsiz';
+            if (owned && item.price > 0) {
+              priceSpan.textContent = 'Satın Alındı';
+              priceSpan.style.color = '#69db7c';
+            } else {
+              priceSpan.textContent = item.price > 0 ? ('🧀 ' + item.price) : 'Ücretsiz';
+            }
             footer.appendChild(priceSpan);
 
             card.appendChild(thumb);
@@ -6926,7 +6921,7 @@
       signOut,
       updateProfile
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     try {
       const appId = typeof __app_id !== 'undefined' ? __app_id : 'athena-adventure';
@@ -6945,7 +6940,10 @@
       if (firebaseConfig && window.VsManager) {
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = getFirestore(app);
+        const db = initializeFirestore(app, {
+          experimentalForceLongPolling: true,
+          useFetchStreams: false
+        });
         let currentUser = null;
         let unsubRoom = null;
         let syncDebounce = null;
@@ -7135,7 +7133,7 @@
             updateAccountUI(currentUser);
           } catch (e) {}
         };
-        initAuth();
+        const authReadyPromise = initAuth();
 
         const btnReg = document.getElementById('btnAccRegister');
         const btnLog = document.getElementById('btnAccLogin');
@@ -7230,81 +7228,143 @@
         window.VsManager.openChannel = function (code) {
           origOpen(code);
           if (unsubRoom) { try { unsubRoom(); } catch (e) {} unsubRoom = null; }
-          if (!currentUser) return;
 
           const self = this;
           const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(code));
 
-          self.onCloudSettingsUpdate = function (settingsObj) {
-            if (!currentUser || self.role !== 'host') return;
-            setDoc(roomRef, { settings: settingsObj }, { merge: true }).catch(() => {});
+          self.onCloudLeave = function () {
+            if (unsubRoom) { try { unsubRoom(); } catch (e) {} unsubRoom = null; }
+            if (currentUser && self.roomCode) {
+              const leaveRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(self.roomCode));
+              const patch = { players: {} };
+              patch.players[self.playerId] = null;
+              setDoc(leaveRef, patch, { merge: true }).catch(() => {});
+            }
           };
 
-          self.onCloudChatSend = function (msgObj) {
-            if (!currentUser) return;
-            setDoc(roomRef, { lastChat: msgObj }, { merge: true }).catch(() => {});
-          };
+          const connectCloudRoom = async () => {
+            try { await authReadyPromise; } catch (e) {}
+            if (!currentUser && auth.currentUser) currentUser = auth.currentUser;
+            if (!currentUser || !self.active || String(self.roomCode) !== String(code)) return;
 
-          self.onCloudMatchStart = function (startId) {
-            if (!currentUser || self.role !== 'host') return;
-            setDoc(roomRef, { matchStartId: startId }, { merge: true }).catch(() => {});
-          };
+            const myName = (window.SaveManager && typeof window.SaveManager.getSourisName === 'function')
+              ? window.SaveManager.getSourisName()
+              : 'Oyuncu';
 
-          let announcedCloudJoin = false;
-          unsubRoom = onSnapshot(roomRef, (snap) => {
-            if (!snap.exists()) return;
-            const data = snap.data() || {};
-            if (data.settings && self.role === 'guest') {
-              self.settings = data.settings;
-              self.syncSettingsUI();
+            // Kendi oyuncu bilgimizi buluttaki players listesine yaz
+            const joinPatch = { players: {} };
+            joinPatch.players[self.playerId] = {
+              id: self.playerId,
+              name: myName,
+              role: self.role,
+              joinedAt: Date.now()
+            };
+            if (self.role === 'host') {
+              joinPatch.settings = self.settings;
             }
-            if (data.matchStartId && self.role === 'guest' && data.matchStartId !== self.lastMatchStartId) {
-              self.lastMatchStartId = data.matchStartId;
-              if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
-            }
-            if (data.lastChat && data.lastChat.id && data.lastChat.id !== self.lastCloudChatId) {
-              self.lastCloudChatId = data.lastChat.id;
-              self.pushChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
-            }
-            const otherRole = self.role === 'host' ? 'guest' : 'host';
-            if (data.players && typeof data.players === 'object') {
-              const cloudIds = Object.keys(data.players);
-              if (self.role === 'guest' && cloudIds.length >= self.maxPlayers && !data.players[self.playerId]) {
-                self.leaveRoom();
-                self.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
-                return;
+            setDoc(roomRef, joinPatch, { merge: true }).catch(() => {});
+
+            self.onCloudSettingsUpdate = function (settingsObj) {
+              if (!currentUser || self.role !== 'host') return;
+              setDoc(roomRef, { settings: settingsObj }, { merge: true }).catch(() => {});
+            };
+
+            self.onCloudChatSend = function (msgObj) {
+              if (!currentUser) return;
+              setDoc(roomRef, { lastChat: msgObj }, { merge: true }).catch(() => {});
+            };
+
+            self.onCloudMatchStart = function (startId) {
+              if (!currentUser || self.role !== 'host') return;
+              setDoc(roomRef, { matchStartId: startId }, { merge: true }).catch(() => {});
+            };
+
+            let lastCount = 1;
+            unsubRoom = onSnapshot(roomRef, (snap) => {
+              if (!snap.exists()) return;
+              const data = snap.data() || {};
+              if (data.settings && self.role === 'guest') {
+                self.settings = data.settings;
+                self.syncSettingsUI();
               }
-              self.players = data.players;
-            }
-            if (data[otherRole]) {
-              self.opponent = data[otherRole];
-              const otherName = (data[otherRole].name && String(data[otherRole].name).trim()) ? String(data[otherRole].name).trim() : 'Rakip';
-              self.setStatus('✅ ' + otherName + ' odaya katıldı! (' + Math.min(self.maxPlayers, self.getPlayerCount()) + '/' + self.maxPlayers + ') Oda: ' + code);
-              if (!announcedCloudJoin) {
-                announcedCloudJoin = true;
-                try {
-                  const toastEl = document.getElementById('toast');
-                  if (toastEl) {
-                    toastEl.textContent = '🎮 ' + otherName + ' odaya katıldı!';
-                    toastEl.className = '';
-                    toastEl.classList.remove('hidden');
-                    window.setTimeout(() => toastEl.classList.add('hidden'), 2800);
-                  }
-                } catch (e) {}
+              if (data.matchStartId && self.role === 'guest' && data.matchStartId !== self.lastMatchStartId) {
+                self.lastMatchStartId = data.matchStartId;
+                const vsModalEl = document.getElementById('vsModal');
+                if (vsModalEl) vsModalEl.classList.add('hidden');
+                if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
               }
+              if (data.lastChat && data.lastChat.id && data.lastChat.id !== self.lastCloudChatId) {
+                self.lastCloudChatId = data.lastChat.id;
+                self.pushChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
+              }
+              const otherRole = self.role === 'host' ? 'guest' : 'host';
+              if (data.players && typeof data.players === 'object') {
+                const activePlayers = {};
+                Object.keys(data.players).forEach((pid) => {
+                  if (data.players[pid]) activePlayers[pid] = data.players[pid];
+                });
+                const cloudIds = Object.keys(activePlayers);
+                if (self.role === 'guest' && cloudIds.length > self.maxPlayers && !activePlayers[self.playerId]) {
+                  self.leaveRoom();
+                  self.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
+                  return;
+                }
+                self.players = activePlayers;
+              }
+              const pCount = Math.min(self.maxPlayers, Math.max(1, self.getPlayerCount()));
+              const otherNames = Object.values(self.players || {})
+                .filter((p) => p && p.id !== self.playerId)
+                .map((p) => p.name || 'Oyuncu');
+
+              if (pCount > 1 && otherNames.length > 0) {
+                const latestName = otherNames[otherNames.length - 1];
+                if (self.role === 'host') {
+                  self.setStatus('✅ ' + latestName + ' odaya katıldı! (' + pCount + '/' + self.maxPlayers + ') Oda: ' + code);
+                } else {
+                  self.setStatus('✅ Odadasın! (' + pCount + '/' + self.maxPlayers + ') Oda: ' + code + ' — Kurucunun başlatması bekleniyor...');
+                }
+                if (pCount > lastCount) {
+                  try {
+                    const toastEl = document.getElementById('toast');
+                    if (toastEl) {
+                      toastEl.textContent = '🎮 ' + latestName + ' odaya katıldı! (' + pCount + '/' + self.maxPlayers + ')';
+                      toastEl.className = '';
+                      toastEl.classList.remove('hidden');
+                      window.setTimeout(() => toastEl.classList.add('hidden'), 2800);
+                    }
+                  } catch (e) {}
+                }
+              }
+              lastCount = pCount;
+
+              if (data[otherRole]) {
+                self.opponent = data[otherRole];
+              }
+
+              // Yarışı Başlat butonu SADECE odayı kuran kişide (host) görünsün
               const btnStart = document.getElementById('btnVsStartMatch');
-              if (btnStart) btnStart.classList.remove('hidden');
-            }
-          }, (err) => {
-            console.warn('VS Cloud sync error:', err);
-          });
+              if (btnStart) {
+                if (self.role === 'host' && (pCount > 1 || self.opponent)) {
+                  btnStart.classList.remove('hidden');
+                } else {
+                  btnStart.classList.add('hidden');
+                }
+              }
+            }, (err) => {
+              console.warn('VS Cloud sync error:', err);
+            });
+          };
+          connectCloudRoom();
         };
 
+        let cloudSyncTimer = 0;
         const origTick = window.VsManager.tick.bind(window.VsManager);
         window.VsManager.tick = function (dt) {
           origTick(dt);
           if (!this.active || !this.roomCode || !currentUser) return;
-          if (this.syncTimer !== 0) return; // Sadece gönderim aralığında buluta yaz
+          cloudSyncTimer += dt;
+          if (cloudSyncTimer < 0.12) return; // Saniyede ~8 kez buluta gönder
+          cloudSyncTimer = 0;
 
           try {
             const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(this.roomCode));
