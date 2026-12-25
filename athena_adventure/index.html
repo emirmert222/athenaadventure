@@ -7307,7 +7307,10 @@
         }
         let cafeCooldownInterval = null;
         let unsubCafe = null;
+        let unsubActiveTopic = null;
         let cafeReconnectTimer = null;
+        let cafePollInterval = null;
+        const pendingCafeMsgs = {};
 
         function updateCafeCooldownUI() {
           const now = Date.now();
@@ -7403,6 +7406,7 @@
             item.className = 'cafe-topic-item' + (t.id === activeTopicId ? ' active' : '');
             item.addEventListener('click', () => {
               activeTopicId = t.id;
+              watchActiveTopic(t.id);
               renderCafeTopics();
               renderCafeMessages();
             });
@@ -7444,10 +7448,57 @@
             window.clearTimeout(cafeReconnectTimer);
             cafeReconnectTimer = null;
           }
+          if (cafePollInterval) {
+            window.clearInterval(cafePollInterval);
+            cafePollInterval = null;
+          }
+          if (unsubActiveTopic) {
+            try { unsubActiveTopic(); } catch (e) {}
+            unsubActiveTopic = null;
+          }
           if (unsubCafe) {
             try { unsubCafe(); } catch (e) {}
             unsubCafe = null;
           }
+        }
+
+        function mergePendingMessages(topicId, serverMsgs) {
+          const base = Array.isArray(serverMsgs) ? serverMsgs.slice() : [];
+          const pending = pendingCafeMsgs[topicId];
+          if (!Array.isArray(pending) || !pending.length) return base;
+          const now = Date.now();
+          const stillPending = [];
+          pending.forEach((pm) => {
+            const existsOnServer = base.some((sm) => (sm.id && pm.id && sm.id === pm.id) || (sm.ts === pm.ts && sm.uid === pm.uid && sm.text === pm.text));
+            if (!existsOnServer && (now - (pm.ts || 0)) < 15000) {
+              stillPending.push(pm);
+              base.push(pm);
+            }
+          });
+          if (stillPending.length) pendingCafeMsgs[topicId] = stillPending;
+          else delete pendingCafeMsgs[topicId];
+          return base;
+        }
+
+        function watchActiveTopic(topicId) {
+          if (unsubActiveTopic) {
+            try { unsubActiveTopic(); } catch (e) {}
+            unsubActiveTopic = null;
+          }
+          if (!topicId || !isRealAccount(currentUser)) return;
+          const topicRef = doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId);
+          unsubActiveTopic = onSnapshot(topicRef, (docSnap) => {
+            if (!docSnap.exists()) return;
+            const data = docSnap.data() || {};
+            const mergedMsgs = mergePendingMessages(topicId, data.messages);
+            const idx = cafeTopics.findIndex((t) => t.id === topicId);
+            const updated = { id: docSnap.id, ...data, messages: mergedMsgs };
+            if (idx >= 0) cafeTopics[idx] = updated;
+            else cafeTopics.unshift(updated);
+            cafeTopics.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
+            renderCafeTopics();
+            if (activeTopicId === topicId) renderCafeMessages();
+          }, () => {});
         }
 
         function startCafeListener() {
@@ -7469,6 +7520,19 @@
               }, 3000);
             }
           });
+          if (activeTopicId) watchActiveTopic(activeTopicId);
+          // Bağlantısı takılan cihazlar için Café açıkken her 3.5 saniyede bir yedek senkronizasyon
+          cafePollInterval = window.setInterval(async () => {
+            const modal = document.getElementById('cafeModal');
+            if (!modal || modal.classList.contains('hidden') || !isRealAccount(currentUser)) {
+              stopCafeListener();
+              return;
+            }
+            try {
+              const snap = await getDocs(cafeColRef);
+              handleCafeSnapshot(snap);
+            } catch (e) {}
+          }, 3500);
         }
 
         function renderCafeMessages() {
@@ -7670,14 +7734,19 @@
               deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', d.id)).catch(() => {});
               return;
             }
-            list.push({ id: d.id, ...data });
+            const mergedMsgs = mergePendingMessages(d.id, data.messages);
+            list.push({ id: d.id, ...data, messages: mergedMsgs });
           });
           list.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
           cafeTopics = list;
+          const prevActive = activeTopicId;
           if (activeTopicId && !cafeTopics.some((t) => t.id === activeTopicId)) {
             activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
           } else if (!activeTopicId && cafeTopics.length) {
             activeTopicId = cafeTopics[0].id;
+          }
+          if (activeTopicId && activeTopicId !== prevActive) {
+            watchActiveTopic(activeTopicId);
           }
           renderCafeTopics();
           renderCafeMessages();
@@ -7727,7 +7796,7 @@
             const author = (currentUser.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu')).trim();
             const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
             const rawAvatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
-            const avatar = rawAvatar.length <= 25000 ? rawAvatar : '';
+            const avatar = rawAvatar.length <= 12000 ? rawAvatar : '';
             const firstMsgObj = {
               id: now + '_' + Math.random().toString(36).slice(2, 6),
               uid: currentUser.uid,
@@ -7748,6 +7817,7 @@
                 messages: [firstMsgObj]
               });
               activeTopicId = ref.id;
+              watchActiveTopic(ref.id);
               if (!unsubCafe) startCafeListener();
             } catch (e) {
               // Hata olursa süreyi sıfırla ki tekrar deneyebilsin
@@ -7763,7 +7833,8 @@
               showCafeToast('⚠️ Mesaj atmak için giriş yapmalısın!');
               return;
             }
-            if (!activeTopicId) return;
+            const targetTopicId = activeTopicId;
+            if (!targetTopicId) return;
             const now = Date.now();
             const msgRemMs = CAFE_MSG_COOLDOWN_MS - (now - cafeLastMsgAt);
             if (msgRemMs > 0) {
@@ -7771,7 +7842,7 @@
               showCafeToast('⏳ Mesaj atmak için ' + Math.ceil(msgRemMs / 1000) + 's beklemelisin!');
               return;
             }
-            const topic = cafeTopics.find((t) => t.id === activeTopicId);
+            const topic = cafeTopics.find((t) => t.id === targetTopicId);
             if (!topic) return;
 
             // 2 saniyelik sayacı hemen başlat ve mesajı anında ekrana yansıt (buton asla kilitli kalmaz)
@@ -7781,7 +7852,7 @@
             const author = (currentUser.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu')).trim();
             const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
             const rawAvatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
-            const avatar = rawAvatar.length <= 25000 ? rawAvatar : '';
+            const avatar = rawAvatar.length <= 12000 ? rawAvatar : '';
             const newMsgObj = {
               id: now + '_' + Math.random().toString(36).slice(2, 6),
               uid: currentUser.uid,
@@ -7793,20 +7864,45 @@
               ts: now
             };
 
+            if (!Array.isArray(pendingCafeMsgs[targetTopicId])) pendingCafeMsgs[targetTopicId] = [];
+            pendingCafeMsgs[targetTopicId].push(newMsgObj);
+
             const localMsgs = (Array.isArray(topic.messages) ? topic.messages : []).concat([newMsgObj]);
             topic.messages = localMsgs;
             topic.lastMessageAt = now;
             renderCafeTopics();
             renderCafeMessages();
 
+            const topicRef = doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', targetTopicId);
             try {
-              await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', activeTopicId), {
+              await updateDoc(topicRef, {
                 messages: arrayUnion(newMsgObj),
                 lastMessageAt: now
               });
-            } catch (e) {
-              const code = (e && e.code) ? ' [' + e.code + ']' : '';
-              showCafeToast('⚠️ Mesaj gönderilemedi' + code);
+            } catch (err1) {
+              // arrayUnion başarısız olursa güncel konuyu sunucudan okuyup merge ile tekrar dene
+              try {
+                const freshSnap = await getDoc(topicRef);
+                const freshData = freshSnap.exists() ? (freshSnap.data() || {}) : {};
+                const freshMsgs = Array.isArray(freshData.messages) ? freshData.messages.slice() : [];
+                if (!freshMsgs.some((m) => m.id === newMsgObj.id)) {
+                  freshMsgs.push(newMsgObj);
+                }
+                await setDoc(topicRef, {
+                  messages: freshMsgs,
+                  lastMessageAt: now
+                }, { merge: true });
+              } catch (err2) {
+                // Sunucu reddettiyse yerel mesajı geri al ve kesin hata kodunu göster
+                if (Array.isArray(pendingCafeMsgs[targetTopicId])) {
+                  pendingCafeMsgs[targetTopicId] = pendingCafeMsgs[targetTopicId].filter((m) => m.id !== newMsgObj.id);
+                }
+                topic.messages = (Array.isArray(topic.messages) ? topic.messages : []).filter((m) => m.id !== newMsgObj.id);
+                renderCafeTopics();
+                renderCafeMessages();
+                const code = (err2 && err2.code) ? ' [' + err2.code + ']' : ((err1 && err1.code) ? ' [' + err1.code + ']' : '');
+                showCafeToast('⚠️ Mesaj gönderilemedi' + code);
+              }
             }
           }
         };
