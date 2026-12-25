@@ -1906,6 +1906,9 @@
             <button type="button" class="cafe-icon-btn close" id="btnCafeClose" title="Kapat">✕</button>
           </div>
         </div>
+        <div id="cafeStatusBar" style="padding:5px 14px;font-size:0.74rem;font-weight:800;background:rgba(0,0,0,0.28);border-bottom:1px solid rgba(255,255,255,0.1);color:#bae6fd;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
+          <span id="cafeStatusText">🟡 Sunucuya bağlanılıyor...</span>
+        </div>
         <div class="cafe-body">
           <!-- Sol: Konular -->
           <div class="cafe-col-left">
@@ -7232,11 +7235,16 @@
         };
 
         /* =====================================================================
-           CAFÉ BULUT MESAJLAŞMA SİSTEMİ (Konu: 30dk, Mesaj: 2sn cooldown, 1 saat otomatik silme)
+           CAFÉ BULUT MESAJLAŞMA SİSTEMİ (Doğrudan Firestore REST API - Önbelleksiz Canlı)
            ===================================================================== */
         const CAFE_TTL_MS = 60 * 60 * 1000; // 1 saat
         const CAFE_TOPIC_COOLDOWN_MS = 30 * 60 * 1000; // 30 dakika
         const CAFE_MSG_COOLDOWN_MS = 2 * 1000; // 2 saniye
+        const FS_BASE = 'https://firestore.googleapis.com/v1/projects/' + firebaseConfig.projectId + '/databases/(default)/documents';
+        const CAFE_DOC_PATH = 'artifacts/' + appId + '/public/data/cafe_topics';
+        const CAFE_REST_URL = FS_BASE + '/' + CAFE_DOC_PATH;
+        const FS_COMMIT_URL = FS_BASE + ':commit';
+
         const authorColors = ['#a9e34b', '#74c0fc', '#ff85b3', '#d0bfff', '#ffc078', '#63e6be'];
         function pickAuthorColor(name) {
           let h = 0;
@@ -7245,9 +7253,89 @@
           return authorColors[h % authorColors.length];
         }
 
+        function toFsValue(val) {
+          if (val === null || val === undefined) return { nullValue: null };
+          if (typeof val === 'boolean') return { booleanValue: val };
+          if (typeof val === 'number') {
+            return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+          }
+          if (typeof val === 'string') return { stringValue: val };
+          if (Array.isArray(val)) {
+            return { arrayValue: val.length ? { values: val.map(toFsValue) } : {} };
+          }
+          if (typeof val === 'object') {
+            const fields = {};
+            Object.keys(val).forEach((k) => {
+              if (val[k] !== undefined) fields[k] = toFsValue(val[k]);
+            });
+            return { mapValue: { fields: fields } };
+          }
+          return { stringValue: String(val) };
+        }
+
+        function toFsFields(obj) {
+          const fields = {};
+          Object.keys(obj || {}).forEach((k) => {
+            if (obj[k] !== undefined) fields[k] = toFsValue(obj[k]);
+          });
+          return fields;
+        }
+
+        function fromFsValue(v) {
+          if (!v || typeof v !== 'object') return null;
+          if (v.stringValue !== undefined) return v.stringValue;
+          if (v.integerValue !== undefined) return Number(v.integerValue);
+          if (v.doubleValue !== undefined) return Number(v.doubleValue);
+          if (v.booleanValue !== undefined) return Boolean(v.booleanValue);
+          if (v.nullValue !== undefined) return null;
+          if (v.timestampValue !== undefined) return Date.parse(v.timestampValue) || 0;
+          if (v.arrayValue !== undefined) {
+            return Array.isArray(v.arrayValue.values) ? v.arrayValue.values.map(fromFsValue) : [];
+          }
+          if (v.mapValue !== undefined) {
+            return fromFsFields(v.mapValue.fields || {});
+          }
+          return null;
+        }
+
+        function fromFsFields(fields) {
+          const out = {};
+          Object.keys(fields || {}).forEach((k) => {
+            out[k] = fromFsValue(fields[k]);
+          });
+          return out;
+        }
+
+        async function getFsAuthHeaders(withJson) {
+          const headers = {};
+          if (withJson) headers['Content-Type'] = 'application/json';
+          if (currentUser && typeof currentUser.getIdToken === 'function') {
+            const token = await currentUser.getIdToken();
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+          }
+          return headers;
+        }
+
+        async function parseFsError(res) {
+          let code = String(res.status || 'ERR');
+          let msg = '';
+          try {
+            const j = await res.json();
+            if (j && j.error) {
+              if (j.error.status) code = res.status + ' ' + j.error.status;
+              if (j.error.message) msg = j.error.message;
+            }
+          } catch (e) {}
+          const err = new Error(msg || code);
+          err.code = code;
+          err.status = res.status;
+          return err;
+        }
+
         let cafeTopics = [];
         let activeTopicId = null;
-        const cafeColRef = collection(db, 'artifacts', appId, 'public', 'data', 'cafe_topics');
+        let lastTopicsSig = '';
+        let lastMsgsSig = '';
 
         const elTopics = document.getElementById('cafeTopicsList');
         const elMsgs = document.getElementById('cafeMessagesList');
@@ -7258,6 +7346,13 @@
         const elFormNew = document.getElementById('cafeNewTopicForm');
         const elBtnCreate = document.getElementById('btnCafeCreateTopic');
         const elBtnRefresh = document.getElementById('btnCafeRefresh');
+        const elCafeStatus = document.getElementById('cafeStatusText');
+
+        function setCafeStatus(text, color) {
+          if (!elCafeStatus) return;
+          elCafeStatus.textContent = text;
+          elCafeStatus.style.color = color || '#bae6fd';
+        }
 
         if (elBtnRefresh) {
           elBtnRefresh.addEventListener('click', () => {
@@ -7274,7 +7369,7 @@
             toastEl.textContent = msg;
             toastEl.className = '';
             toastEl.classList.remove('hidden');
-            window.setTimeout(() => toastEl.classList.add('hidden'), 2600);
+            window.setTimeout(() => toastEl.classList.add('hidden'), 3200);
           } catch (e) {}
         }
 
@@ -7306,10 +7401,8 @@
           try { localStorage.removeItem('cafe_last_msg_at'); } catch (e) {}
         }
         let cafeCooldownInterval = null;
-        let unsubCafe = null;
-        let unsubActiveTopic = null;
-        let cafeReconnectTimer = null;
         let cafePollInterval = null;
+        let cafeFetching = false;
         const pendingCafeMsgs = {};
 
         function updateCafeCooldownUI() {
@@ -7362,16 +7455,21 @@
         async function deleteCafeTopic(topicId) {
           if (!isCafeAdmin() || !topicId) return;
           try {
-            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId));
+            const res = await fetch(CAFE_REST_URL + '/' + encodeURIComponent(topicId), {
+              method: 'DELETE',
+              headers: await getFsAuthHeaders(false),
+              cache: 'no-store'
+            });
+            if (!res.ok) throw await parseFsError(res);
             cafeTopics = cafeTopics.filter((t) => t.id !== topicId);
             if (activeTopicId === topicId) {
               activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
             }
-            renderCafeTopics();
-            renderCafeMessages();
+            renderCafeTopics(true);
+            renderCafeMessages(true);
             showCafeToast('🗑 Konu silindi.');
           } catch (e) {
-            showCafeToast('⚠️ Konu silinemedi.');
+            showCafeToast('⚠️ Konu silinemedi [' + (e.code || 'ERR') + ']');
           }
         }
 
@@ -7381,20 +7479,28 @@
           if (!topic || !Array.isArray(topic.messages)) return;
           const updatedMsgs = topic.messages.filter((m, i) => !(i === msgIdx && (msgTs === undefined || m.ts === msgTs)));
           try {
-            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId), {
-              messages: updatedMsgs
+            const res = await fetch(CAFE_REST_URL + '/' + encodeURIComponent(topicId) + '?updateMask.fieldPaths=messages', {
+              method: 'PATCH',
+              headers: await getFsAuthHeaders(true),
+              body: JSON.stringify({ fields: { messages: toFsValue(updatedMsgs) } }),
+              cache: 'no-store'
             });
+            if (!res.ok) throw await parseFsError(res);
             topic.messages = updatedMsgs;
-            renderCafeTopics();
-            renderCafeMessages();
+            renderCafeTopics(true);
+            renderCafeMessages(true);
             showCafeToast('🗑 Mesaj silindi.');
           } catch (e) {
-            showCafeToast('⚠️ Mesaj silinemedi.');
+            showCafeToast('⚠️ Mesaj silinemedi [' + (e.code || 'ERR') + ']');
           }
         }
 
-        function renderCafeTopics() {
+        function renderCafeTopics(force) {
           if (!elTopics) return;
+          const sig = activeTopicId + '|' + cafeTopics.map((t) => t.id + ':' + (Array.isArray(t.messages) ? t.messages.length : 0) + ':' + (t.lastMessageAt || 0)).join(',');
+          if (!force && sig === lastTopicsSig) return;
+          lastTopicsSig = sig;
+
           elTopics.innerHTML = '';
           if (!cafeTopics.length) {
             elTopics.innerHTML = '<div class="cafe-empty">Henüz açık konu yok. İlk konuyu sen aç!</div>';
@@ -7406,9 +7512,8 @@
             item.className = 'cafe-topic-item' + (t.id === activeTopicId ? ' active' : '');
             item.addEventListener('click', () => {
               activeTopicId = t.id;
-              watchActiveTopic(t.id);
-              renderCafeTopics();
-              renderCafeMessages();
+              renderCafeTopics(true);
+              renderCafeMessages(true, true);
             });
 
             const head = document.createElement('div');
@@ -7444,21 +7549,9 @@
         }
 
         function stopCafeListener() {
-          if (cafeReconnectTimer) {
-            window.clearTimeout(cafeReconnectTimer);
-            cafeReconnectTimer = null;
-          }
           if (cafePollInterval) {
             window.clearInterval(cafePollInterval);
             cafePollInterval = null;
-          }
-          if (unsubActiveTopic) {
-            try { unsubActiveTopic(); } catch (e) {}
-            unsubActiveTopic = null;
-          }
-          if (unsubCafe) {
-            try { unsubCafe(); } catch (e) {}
-            unsubCafe = null;
           }
         }
 
@@ -7480,70 +7573,90 @@
           return base;
         }
 
-        function watchActiveTopic(topicId) {
-          if (unsubActiveTopic) {
-            try { unsubActiveTopic(); } catch (e) {}
-            unsubActiveTopic = null;
+        async function fetchCafeFromServer(showLoading) {
+          if (!isRealAccount(currentUser) || cafeFetching) return;
+          cafeFetching = true;
+          if (showLoading) setCafeStatus('🟡 Sunucudan güncel konular alınıyor...', '#ffe066');
+          try {
+            const res = await fetch(CAFE_REST_URL + '?pageSize=50', {
+              method: 'GET',
+              headers: await getFsAuthHeaders(false),
+              cache: 'no-store'
+            });
+            if (!res.ok) throw await parseFsError(res);
+            const json = await res.json();
+            const docs = Array.isArray(json.documents) ? json.documents : [];
+            const now = Date.now();
+            const list = [];
+
+            docs.forEach((d) => {
+              const id = d.name ? String(d.name).split('/').pop() : '';
+              if (!id) return;
+              const data = fromFsFields(d.fields || {});
+              const lastAt = Number(data.lastMessageAt) || Number(data.createdAt) || 0;
+              const isExpired = lastAt > 0 && (now - lastAt) >= CAFE_TTL_MS;
+              if (isExpired && currentUser && (isCafeAdmin() || data.authorUid === currentUser.uid)) {
+                getFsAuthHeaders(false).then((hdrs) => {
+                  fetch(CAFE_REST_URL + '/' + encodeURIComponent(id), { method: 'DELETE', headers: hdrs, cache: 'no-store' }).catch(() => {});
+                }).catch(() => {});
+                return;
+              }
+              const mergedMsgs = mergePendingMessages(id, data.messages);
+              list.push({ id: id, ...data, messages: mergedMsgs });
+            });
+
+            list.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
+            cafeTopics = list;
+            if (activeTopicId && !cafeTopics.some((t) => t.id === activeTopicId)) {
+              activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
+            } else if (!activeTopicId && cafeTopics.length) {
+              activeTopicId = cafeTopics[0].id;
+            }
+            renderCafeTopics(false);
+            renderCafeMessages(false, false);
+
+            const tStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            setCafeStatus('🟢 Canlı Sunucu Aktif • ' + cafeTopics.length + ' konu (' + tStr + ')', '#69db7c');
+          } catch (err) {
+            const code = (err && err.code) ? err.code : 'BAĞLANTI HATASI';
+            if (err && err.status === 403) {
+              setCafeStatus('🔴 Sunucu İzin Hatası [403 PERMISSION_DENIED] — Firebase Firestore Rules iznini kontrol et!', '#ff6b6b');
+            } else {
+              setCafeStatus('🔴 Sunucu Hatası [' + code + ']', '#ff8787');
+            }
+          } finally {
+            cafeFetching = false;
           }
-          if (!topicId || !isRealAccount(currentUser)) return;
-          const topicRef = doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId);
-          unsubActiveTopic = onSnapshot(topicRef, (docSnap) => {
-            if (!docSnap.exists()) return;
-            const data = docSnap.data() || {};
-            const mergedMsgs = mergePendingMessages(topicId, data.messages);
-            const idx = cafeTopics.findIndex((t) => t.id === topicId);
-            const updated = { id: docSnap.id, ...data, messages: mergedMsgs };
-            if (idx >= 0) cafeTopics[idx] = updated;
-            else cafeTopics.unshift(updated);
-            cafeTopics.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
-            renderCafeTopics();
-            if (activeTopicId === topicId) renderCafeMessages();
-          }, () => {});
         }
 
         function startCafeListener() {
           stopCafeListener();
           if (!isRealAccount(currentUser)) return;
-          unsubCafe = onSnapshot(cafeColRef, (snap) => {
-            handleCafeSnapshot(snap);
-          }, (err) => {
-            stopCafeListener();
-            const code = (err && err.code) ? ' [' + err.code + ']' : '';
-            if (elTopics && !cafeTopics.length) {
-              elTopics.innerHTML = '<div class="cafe-empty">Bağlantı yenileniyor...' + code + '</div>';
-            }
-            const modal = document.getElementById('cafeModal');
-            if (modal && !modal.classList.contains('hidden') && isRealAccount(currentUser)) {
-              cafeReconnectTimer = window.setTimeout(() => {
-                cafeReconnectTimer = null;
-                startCafeListener();
-              }, 3000);
-            }
-          });
-          if (activeTopicId) watchActiveTopic(activeTopicId);
-          // Bağlantısı takılan cihazlar için Café açıkken her 3.5 saniyede bir yedek senkronizasyon
-          cafePollInterval = window.setInterval(async () => {
+          fetchCafeFromServer(true);
+          cafePollInterval = window.setInterval(() => {
             const modal = document.getElementById('cafeModal');
             if (!modal || modal.classList.contains('hidden') || !isRealAccount(currentUser)) {
               stopCafeListener();
               return;
             }
-            try {
-              const snap = await getDocs(cafeColRef);
-              handleCafeSnapshot(snap);
-            } catch (e) {}
-          }, 3500);
+            fetchCafeFromServer(false);
+          }, 2500);
         }
 
-        function renderCafeMessages() {
+        function renderCafeMessages(force, forceScroll) {
           if (!elMsgs) return;
-          elMsgs.innerHTML = '';
           const topic = cafeTopics.find((t) => t.id === activeTopicId);
+          const msgs = (topic && Array.isArray(topic.messages)) ? topic.messages : [];
+          const sig = (activeTopicId || 'none') + '|' + msgs.length + '|' + (msgs.length ? (msgs[msgs.length - 1].id || msgs[msgs.length - 1].ts) : 0);
+          if (!force && sig === lastMsgsSig) return;
+          const prevNearBottom = (elMsgs.scrollHeight - elMsgs.scrollTop - elMsgs.clientHeight) < 80;
+          lastMsgsSig = sig;
+
+          elMsgs.innerHTML = '';
           if (!topic) {
             elMsgs.innerHTML = '<div class="cafe-empty">Görüntülemek için soldan bir konu seç.</div>';
             return;
           }
-          const msgs = Array.isArray(topic.messages) ? topic.messages : [];
           if (!msgs.length) {
             elMsgs.innerHTML = '<div class="cafe-empty">Bu konuda henüz mesaj yok.</div>';
             return;
@@ -7611,7 +7724,9 @@
             item.appendChild(content);
             elMsgs.appendChild(item);
           });
-          elMsgs.scrollTop = elMsgs.scrollHeight;
+          if (forceScroll || prevNearBottom) {
+            elMsgs.scrollTop = elMsgs.scrollHeight;
+          }
         }
 
         async function openCafeUserProfile(msg) {
@@ -7650,24 +7765,24 @@
           if (elCheese) elCheese.textContent = '🧀 ...';
           if (elPts) elPts.textContent = '⭐ ...';
           if (elBS) elBS.textContent = '...';
-          if (elBA) elBA.textContent = '...';
-          if (elBM) elBM.textContent = '...';
-          if (elTC) elTC.textContent = '1';
-          if (elTL) {
-            elTL.innerHTML = '';
-            const sp = document.createElement('span');
-            const tierCls = (typeof window.getTitleTierClass === 'function') ? window.getTitleTierClass((msg && msg.titleTier) || 'normal') : '';
-            sp.className = 'char-title-tag' + tierCls;
-            sp.style.cssText = 'padding:5px 11px;border-radius:999px;font-size:0.74rem;background:rgba(255,212,59,0.22);border:1.5px solid #ffd43b;';
-            sp.textContent = (msg && msg.title) ? msg.title : '<Minik Fare>';
-            elTL.appendChild(sp);
-          }
-          modal.classList.remove('hidden');
-
-          // Buluttan kullanıcının güncel istatistiklerini ve fare görünümünü çek
+          // Buluttan kullanıcının güncel istatistiklerini ve fare görünümünü çek (önce doğrudan REST API)
           try {
             let payload = null;
             if (msg && msg.uid) {
+              try {
+                const uRes = await fetch(FS_BASE + '/users/' + encodeURIComponent(String(msg.uid)), {
+                  method: 'GET',
+                  headers: await getFsAuthHeaders(false),
+                  cache: 'no-store'
+                });
+                if (uRes.ok) {
+                  const uJson = await uRes.json();
+                  const uData = fromFsFields(uJson.fields || {});
+                  if (uData && uData.payload) payload = uData.payload;
+                }
+              } catch (e) {}
+            }
+            if (!payload && msg && msg.uid) {
               const snap = await getDoc(doc(db, 'users', String(msg.uid)));
               if (snap.exists() && snap.data() && snap.data().payload) {
                 payload = snap.data().payload;
@@ -7721,37 +7836,6 @@
           }
         }
 
-        function handleCafeSnapshot(snap) {
-          const now = Date.now();
-          const fromCache = !!(snap && snap.metadata && snap.metadata.fromCache);
-          const list = [];
-          snap.forEach((d) => {
-            const data = d.data() || {};
-            const lastAt = Number(data.lastMessageAt) || Number(data.createdAt) || 0;
-            const isExpired = lastAt > 0 && (now - lastAt) >= CAFE_TTL_MS;
-            // Sadece önbellek dışı canlı veride ve konu sahibi/admin tarafından silinir (cihaz saati farkı yüzünden başkalarının konuları silinmez)
-            if (isExpired && !fromCache && currentUser && (isCafeAdmin() || data.authorUid === currentUser.uid)) {
-              deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', d.id)).catch(() => {});
-              return;
-            }
-            const mergedMsgs = mergePendingMessages(d.id, data.messages);
-            list.push({ id: d.id, ...data, messages: mergedMsgs });
-          });
-          list.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
-          cafeTopics = list;
-          const prevActive = activeTopicId;
-          if (activeTopicId && !cafeTopics.some((t) => t.id === activeTopicId)) {
-            activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
-          } else if (!activeTopicId && cafeTopics.length) {
-            activeTopicId = cafeTopics[0].id;
-          }
-          if (activeTopicId && activeTopicId !== prevActive) {
-            watchActiveTopic(activeTopicId);
-          }
-          renderCafeTopics();
-          renderCafeMessages();
-        }
-
         window.CafeManager = {
           open: function () {
             if (!isRealAccount(currentUser)) {
@@ -7760,6 +7844,8 @@
               stopCafeListener();
               return;
             }
+            lastTopicsSig = '';
+            lastMsgsSig = '';
             startCafeListener();
             updateCafeCooldownUI();
           },
@@ -7768,14 +7854,7 @@
           },
           refresh: async function () {
             if (!isRealAccount(currentUser)) return;
-            startCafeListener();
-            try {
-              const snap = await getDocs(cafeColRef);
-              handleCafeSnapshot(snap);
-            } catch (e) {
-              const code = (e && e.code) ? ' [' + e.code + ']' : '';
-              showCafeToast('⚠️ Café yenilenemedi' + code);
-            }
+            await fetchCafeFromServer(true);
           },
           createTopic: async function (title, firstMsg) {
             if (!isRealAccount(currentUser)) return;
@@ -7786,7 +7865,6 @@
               showCafeToast('⏳ Yeni konu açmak için ' + formatCooldownMinSec(topicRemMs) + ' beklemelisin!');
               return;
             }
-            // 30 dakikalık sayacı hemen başlat ve formu kapat (buton hiçbir zaman takılı kalmaz)
             startCafeTopicCooldown();
             if (elTitleIn) elTitleIn.value = '';
             if (elBodyIn) elBodyIn.value = '';
@@ -7807,24 +7885,36 @@
               text: firstMsg.slice(0, 180),
               ts: now
             };
+            const docPayload = {
+              title: title.slice(0, 48),
+              author: author,
+              authorUid: currentUser.uid,
+              createdAt: now,
+              lastMessageAt: now,
+              messages: [firstMsgObj]
+            };
             try {
-              const ref = await addDoc(cafeColRef, {
-                title: title.slice(0, 48),
-                author: author,
-                authorUid: currentUser.uid,
-                createdAt: now,
-                lastMessageAt: now,
-                messages: [firstMsgObj]
+              setCafeStatus('🟡 Konu sunucuya gönderiliyor...', '#ffe066');
+              const res = await fetch(CAFE_REST_URL, {
+                method: 'POST',
+                headers: await getFsAuthHeaders(true),
+                body: JSON.stringify({ fields: toFsFields(docPayload) }),
+                cache: 'no-store'
               });
-              activeTopicId = ref.id;
-              watchActiveTopic(ref.id);
-              if (!unsubCafe) startCafeListener();
+              if (!res.ok) throw await parseFsError(res);
+              const created = await res.json();
+              const newId = created && created.name ? String(created.name).split('/').pop() : '';
+              if (newId) activeTopicId = newId;
+              await fetchCafeFromServer(false);
+              showCafeToast('✅ Konu açıldı!');
             } catch (e) {
-              // Hata olursa süreyi sıfırla ki tekrar deneyebilsin
               cafeLastTopicAt = 0;
               try { localStorage.removeItem('cafe_last_topic_at'); } catch (err) {}
               updateCafeCooldownUI();
               const code = (e && e.code) ? ' [' + e.code + ']' : '';
+              if (e && e.status === 403) {
+                setCafeStatus('🔴 Konu Yazma İzni Reddedildi [403] — Firebase Firestore Rules güncellenmeli!', '#ff6b6b');
+              }
               showCafeToast('⚠️ Konu oluşturulamadı' + code);
             }
           },
@@ -7845,7 +7935,6 @@
             const topic = cafeTopics.find((t) => t.id === targetTopicId);
             if (!topic) return;
 
-            // 2 saniyelik sayacı hemen başlat ve mesajı anında ekrana yansıt (buton asla kilitli kalmaz)
             startCafeMsgCooldown();
             if (elMsgInput) elMsgInput.value = '';
 
@@ -7867,42 +7956,75 @@
             if (!Array.isArray(pendingCafeMsgs[targetTopicId])) pendingCafeMsgs[targetTopicId] = [];
             pendingCafeMsgs[targetTopicId].push(newMsgObj);
 
-            const localMsgs = (Array.isArray(topic.messages) ? topic.messages : []).concat([newMsgObj]);
-            topic.messages = localMsgs;
+            topic.messages = (Array.isArray(topic.messages) ? topic.messages : []).concat([newMsgObj]);
             topic.lastMessageAt = now;
-            renderCafeTopics();
-            renderCafeMessages();
+            renderCafeTopics(true);
+            renderCafeMessages(true, true);
 
-            const topicRef = doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', targetTopicId);
+            const fullDocName = 'projects/' + firebaseConfig.projectId + '/databases/(default)/documents/' + CAFE_DOC_PATH + '/' + targetTopicId;
             try {
-              await updateDoc(topicRef, {
-                messages: arrayUnion(newMsgObj),
-                lastMessageAt: now
+              const commitRes = await fetch(FS_COMMIT_URL, {
+                method: 'POST',
+                headers: await getFsAuthHeaders(true),
+                body: JSON.stringify({
+                  writes: [
+                    {
+                      update: {
+                        name: fullDocName,
+                        fields: { lastMessageAt: toFsValue(now) }
+                      },
+                      updateMask: { fieldPaths: ['lastMessageAt'] },
+                      updateTransforms: [
+                        {
+                          fieldPath: 'messages',
+                          appendMissingElements: { values: [toFsValue(newMsgObj)] }
+                        }
+                      ]
+                    }
+                  ]
+                }),
+                cache: 'no-store'
               });
-            } catch (err1) {
-              // arrayUnion başarısız olursa güncel konuyu sunucudan okuyup merge ile tekrar dene
-              try {
-                const freshSnap = await getDoc(topicRef);
-                const freshData = freshSnap.exists() ? (freshSnap.data() || {}) : {};
+              if (!commitRes.ok) {
+                const commitErr = await parseFsError(commitRes);
+                if (commitErr.status === 403) throw commitErr;
+                // Yedek yöntem: sunucudan güncel mesajları çekip PATCH ile ekle
+                const getRes = await fetch(CAFE_REST_URL + '/' + encodeURIComponent(targetTopicId), {
+                  method: 'GET',
+                  headers: await getFsAuthHeaders(false),
+                  cache: 'no-store'
+                });
+                if (!getRes.ok) throw await parseFsError(getRes);
+                const freshJson = await getRes.json();
+                const freshData = fromFsFields(freshJson.fields || {});
                 const freshMsgs = Array.isArray(freshData.messages) ? freshData.messages.slice() : [];
-                if (!freshMsgs.some((m) => m.id === newMsgObj.id)) {
-                  freshMsgs.push(newMsgObj);
-                }
-                await setDoc(topicRef, {
-                  messages: freshMsgs,
-                  lastMessageAt: now
-                }, { merge: true });
-              } catch (err2) {
-                // Sunucu reddettiyse yerel mesajı geri al ve kesin hata kodunu göster
-                if (Array.isArray(pendingCafeMsgs[targetTopicId])) {
-                  pendingCafeMsgs[targetTopicId] = pendingCafeMsgs[targetTopicId].filter((m) => m.id !== newMsgObj.id);
-                }
-                topic.messages = (Array.isArray(topic.messages) ? topic.messages : []).filter((m) => m.id !== newMsgObj.id);
-                renderCafeTopics();
-                renderCafeMessages();
-                const code = (err2 && err2.code) ? ' [' + err2.code + ']' : ((err1 && err1.code) ? ' [' + err1.code + ']' : '');
-                showCafeToast('⚠️ Mesaj gönderilemedi' + code);
+                if (!freshMsgs.some((m) => m.id === newMsgObj.id)) freshMsgs.push(newMsgObj);
+                const patchRes = await fetch(CAFE_REST_URL + '/' + encodeURIComponent(targetTopicId) + '?updateMask.fieldPaths=messages&updateMask.fieldPaths=lastMessageAt', {
+                  method: 'PATCH',
+                  headers: await getFsAuthHeaders(true),
+                  body: JSON.stringify({
+                    fields: {
+                      messages: toFsValue(freshMsgs),
+                      lastMessageAt: toFsValue(now)
+                    }
+                  }),
+                  cache: 'no-store'
+                });
+                if (!patchRes.ok) throw await parseFsError(patchRes);
               }
+              await fetchCafeFromServer(false);
+            } catch (err) {
+              if (Array.isArray(pendingCafeMsgs[targetTopicId])) {
+                pendingCafeMsgs[targetTopicId] = pendingCafeMsgs[targetTopicId].filter((m) => m.id !== newMsgObj.id);
+              }
+              topic.messages = (Array.isArray(topic.messages) ? topic.messages : []).filter((m) => m.id !== newMsgObj.id);
+              renderCafeTopics(true);
+              renderCafeMessages(true, false);
+              const code = (err && err.code) ? ' [' + err.code + ']' : '';
+              if (err && err.status === 403) {
+                setCafeStatus('🔴 Mesaj Yazma İzni Reddedildi [403] — Firebase Firestore Rules güncellenmeli!', '#ff6b6b');
+              }
+              showCafeToast('⚠️ Mesaj sunucuya gitmedi' + code);
             }
           }
         };
