@@ -3302,11 +3302,31 @@
         pts.push({ x: lx, y: ly });
         while (ly < viewH * 0.78) {
           ly += 36 + Math.random() * 34;
-          lx += (Math.random() - 0.5) * 68;
+          lx += (Math.random() - 0.5) * 62;
           pts.push({ x: lx, y: ly });
         }
         state.lightningPts = pts;
         MusicEngine.playThunder();
+      }
+
+      function spawnPopup(wx, h, text, color) {
+        state.popups.push({ wx: wx, wy: groundY(wx) - h, text: text, color: color || '#fff', life: 1.05, maxLife: 1.05 });
+      }
+
+      function spawnSnowBurst(wx, h, count, power) {
+        const wy = groundY(wx) - h;
+        for (let i = 0; i < count; i++) {
+          state.particles.push({
+            wx: wx + (Math.random() - 0.5) * 16,
+            wy: wy,
+            vx: (Math.random() - 0.7) * 150 * power,
+            vy: -40 - Math.random() * 145 * power,
+            r: 2.5 + Math.random() * 3.2,
+            life: 0.42 + Math.random() * 0.25,
+            maxLife: 0.67,
+            color: '#fff'
+          });
+        }
       }
 
       function spawnSparkBurst(wx, h, count, color) {
@@ -3325,36 +3345,6 @@
             color: color || '#ffd43b'
           });
         }
-      }
-
-      function spawnSnowBurst(wx, h, count, scale) {
-        const wy = groundY(wx) - h;
-        const sc = scale || 1;
-        for (let i = 0; i < count; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = (55 + Math.random() * 145) * sc;
-          state.particles.push({
-            wx: wx + (Math.random() - 0.5) * 14 * sc,
-            wy: wy + (Math.random() - 0.5) * 6 * sc,
-            vx: Math.cos(ang) * spd - state.currentSpeed * 0.12,
-            vy: -Math.abs(Math.sin(ang) * spd) - 35 * sc,
-            r: (2.2 + Math.random() * 3.4) * Math.max(0.6, sc),
-            life: 0.3 + Math.random() * 0.28,
-            maxLife: 0.58,
-            color: Math.random() > 0.3 ? '#ffffff' : '#d0ebff'
-          });
-        }
-      }
-
-      function spawnPopup(wx, h, text, color) {
-        state.popups.push({
-          wx: wx,
-          wy: groundY(wx) - h,
-          text: String(text || ''),
-          color: color || '#ffe066',
-          life: 0.95,
-          maxLife: 0.95
-        });
       }
 
       function spawnFlowerBurst(wx, h, count) {
@@ -5594,12 +5584,6 @@
         syncSelectUI();
         updateHUD();
       };
-      window.startVsMatchAuto = function () {
-        try {
-          if (dom.vsModal) dom.vsModal.classList.add('hidden');
-          startGame(state.selectedChar);
-        } catch (e) {}
-      };
 
       window.VsManager = {
         active: false,
@@ -5615,7 +5599,6 @@
         onCloudSettingsUpdate: null,
         onCloudChatSend: null,
         onCloudMatchStart: null,
-        onCloudLeave: null,
         lastMatchStartId: '',
         chatMessages: [],
         lastCloudChatId: '',
@@ -5731,9 +5714,6 @@
           }
         },
         leaveRoom: function () {
-          if (typeof this.onCloudLeave === 'function') {
-            try { this.onCloudLeave(); } catch (e) {}
-          }
           if (this.channel) {
             try { this.channel.close(); } catch (e) {}
             this.channel = null;
@@ -5812,8 +5792,8 @@
           }
           this.role = 'guest';
           this.openChannel(code);
-          this.setStatus('✅ Odaya katıldın! Kod: ' + code + ' (' + this.getPlayerCount() + '/4) — Kurucunun başlatması bekleniyor...');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
+          this.setStatus('✅ Odaya katıldın! Kod: ' + code + ' (' + this.getPlayerCount() + '/4)');
+          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.remove('hidden');
         },
         tick: function (dt) {
           if (!this.active) return;
@@ -6951,7 +6931,7 @@
       signOut,
       updateProfile
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     try {
       const appId = typeof __app_id !== 'undefined' ? __app_id : 'athena-adventure';
@@ -6970,39 +6950,22 @@
       if (firebaseConfig && window.VsManager) {
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = initializeFirestore(app, {
-          experimentalForceLongPolling: true,
-          useFetchStreams: false
-        });
+        const db = getFirestore(app);
         let currentUser = null;
         let unsubRoom = null;
         let syncDebounce = null;
         let cloudLoadedForUid = null;
         let isCloudLoading = false;
-        let cloudListenersEnabled = false;
-        let roomErrorLogged = false;
-        let cafeErrorLogged = false;
-        let firestoreBlocked = false;
 
+        const elStatus = document.getElementById('accountStatus');
         const elOutView = document.getElementById('accountLoggedOutView');
         const elInView = document.getElementById('accountLoggedInView');
         const elUserDisp = document.getElementById('accUserDisplay');
         const elEmailDisp = document.getElementById('accEmailDisplay');
         const elBtnAcc = document.getElementById('btnAccountModal');
-        const elAccStatus = document.getElementById('accountStatus');
 
         function setAccStatus(msg) {
-          if (elAccStatus) elAccStatus.textContent = String(msg || '');
-        }
-
-        function isFirestorePermissionOrUnavailable(err) {
-          const code = (err && err.code) ? String(err.code) : '';
-          return (
-            code === 'permission-denied' ||
-            code === 'failed-precondition' ||
-            code === 'unauthenticated' ||
-            code === 'not-found'
-          );
+          if (elStatus) elStatus.textContent = msg;
         }
 
         function formatFirebaseAuthError(err) {
@@ -7070,7 +7033,7 @@
         }
 
         async function loadCloudSave(u) {
-          if (!isRealAccount(u) || !window.SaveManager || firestoreBlocked) return;
+          if (!isRealAccount(u) || !window.SaveManager) return;
           if (isCloudLoading && cloudLoadedForUid === u.uid) return;
           isCloudLoading = true;
           try {
@@ -7092,7 +7055,7 @@
                       email: u.email,
                       updatedAt: Date.now(),
                       payload: legacyData.payload
-                    }, { merge: true });
+                    });
                   }
                 }
               } catch (e) {}
@@ -7105,16 +7068,13 @@
                 try { window.localStorage.setItem('kar_macerasi_save_final_v4', JSON.stringify(window.SaveManager.data)); } catch (e) {}
               }
               cloudLoadedForUid = u.uid;
-              // Yerel yeni ilerleme varsa bulutu da güncel tut
-              await pushCloudSave(u, true);
             } else {
               cloudLoadedForUid = u.uid;
               await pushCloudSave(u, true);
             }
             applyLoggedInSouris(u);
-            setAccStatus('☁️ Bulut verilerin yüklendi ve eşitlendi!');
+            setAccStatus('☁️ Bulut verilerin yüklendi!');
           } catch (e) {
-            if (isFirestorePermissionOrUnavailable(e)) firestoreBlocked = true;
             const code = (e && e.code) ? ' [' + e.code + ']' : '';
             setAccStatus('⚠️ Bulut verisi yüklenemedi.' + code);
           } finally {
@@ -7123,7 +7083,7 @@
         }
 
         async function pushCloudSave(u, silent) {
-          if (!isRealAccount(u) || !window.SaveManager || firestoreBlocked) return;
+          if (!isRealAccount(u) || !window.SaveManager) return;
           if (cloudLoadedForUid !== u.uid) return;
           try {
             // Sabit ve hiç değişmeyen ana yol
@@ -7134,20 +7094,9 @@
               email: u.email,
               updatedAt: Date.now(),
               payload: cleanPayload
-            }, { merge: true });
-            // Yedek artifacts yolu (çapraz uyumluluk için)
-            try {
-              const backupRef = doc(db, 'artifacts', appId, 'users', u.uid, 'profile', 'save');
-              await setDoc(backupRef, {
-                username: window.SaveManager.getSourisName(),
-                email: u.email,
-                updatedAt: Date.now(),
-                payload: cleanPayload
-              }, { merge: true });
-            } catch (e) {}
+            });
             if (!silent) setAccStatus('✅ Tüm verilerin buluta kaydedildi!');
           } catch (e) {
-            if (isFirestorePermissionOrUnavailable(e)) firestoreBlocked = true;
             const code = (e && e.code) ? ' [' + e.code + ']' : '';
             setAccStatus('⚠️ Bulut kayıt hatası!' + code);
           }
@@ -7189,12 +7138,9 @@
             }
             currentUser = auth.currentUser;
             updateAccountUI(currentUser);
-          } catch (e) {
-            cloudListenersEnabled = false;
-            firestoreBlocked = true;
-          }
+          } catch (e) {}
         };
-        const authReadyPromise = initAuth();
+        initAuth();
 
         const btnReg = document.getElementById('btnAccRegister');
         const btnLog = document.getElementById('btnAccLogin');
@@ -7289,153 +7235,81 @@
         window.VsManager.openChannel = function (code) {
           origOpen(code);
           if (unsubRoom) { try { unsubRoom(); } catch (e) {} unsubRoom = null; }
+          if (!currentUser) return;
 
           const self = this;
           const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(code));
 
-          self.onCloudLeave = function () {
-            if (unsubRoom) { try { unsubRoom(); } catch (e) {} unsubRoom = null; }
-            if (currentUser && self.roomCode) {
-              const leaveRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(self.roomCode));
-              const patch = { players: {} };
-              patch.players[self.playerId] = null;
-              setDoc(leaveRef, patch, { merge: true }).catch(() => {});
-            }
+          self.onCloudSettingsUpdate = function (settingsObj) {
+            if (!currentUser || self.role !== 'host') return;
+            setDoc(roomRef, { settings: settingsObj }, { merge: true }).catch(() => {});
           };
 
-          const connectCloudRoom = async () => {
-            try { await authReadyPromise; } catch (e) {}
-            if (!currentUser && auth.currentUser) currentUser = auth.currentUser;
-            if (!currentUser || firestoreBlocked || !self.active || String(self.roomCode) !== String(code)) return;
+          self.onCloudChatSend = function (msgObj) {
+            if (!currentUser) return;
+            setDoc(roomRef, { lastChat: msgObj }, { merge: true }).catch(() => {});
+          };
 
-            const myName = (window.SaveManager && typeof window.SaveManager.getSourisName === 'function')
-              ? window.SaveManager.getSourisName()
-              : 'Oyuncu';
+          self.onCloudMatchStart = function (startId) {
+            if (!currentUser || self.role !== 'host') return;
+            setDoc(roomRef, { matchStartId: startId }, { merge: true }).catch(() => {});
+          };
 
-            // Kendi oyuncu bilgimizi buluttaki players listesine yaz
-            const joinPatch = { players: {} };
-            joinPatch.players[self.playerId] = {
-              id: self.playerId,
-              name: myName,
-              role: self.role,
-              joinedAt: Date.now()
-            };
-            if (self.role === 'host') {
-              joinPatch.settings = self.settings;
+          let announcedCloudJoin = false;
+          unsubRoom = onSnapshot(roomRef, (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data() || {};
+            if (data.settings && self.role === 'guest') {
+              self.settings = data.settings;
+              self.syncSettingsUI();
             }
-            setDoc(roomRef, joinPatch, { merge: true }).catch((err) => {
-              if (isFirestorePermissionOrUnavailable(err)) firestoreBlocked = true;
-            });
-
-            let lastCount = 1;
-            unsubRoom = onSnapshot(roomRef, (snap) => {
-              if (!snap.exists()) return;
-              const data = snap.data() || {};
-              const otherRole = self.role === 'host' ? 'guest' : 'host';
-
-              if (data.settings && self.role === 'guest') {
-                self.settings = data.settings;
-                self.syncSettingsUI();
+            if (data.matchStartId && self.role === 'guest' && data.matchStartId !== self.lastMatchStartId) {
+              self.lastMatchStartId = data.matchStartId;
+              if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
+            }
+            if (data.lastChat && data.lastChat.id && data.lastChat.id !== self.lastCloudChatId) {
+              self.lastCloudChatId = data.lastChat.id;
+              self.pushChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
+            }
+            const otherRole = self.role === 'host' ? 'guest' : 'host';
+            if (data.players && typeof data.players === 'object') {
+              const cloudIds = Object.keys(data.players);
+              if (self.role === 'guest' && cloudIds.length >= self.maxPlayers && !data.players[self.playerId]) {
+                self.leaveRoom();
+                self.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
+                return;
               }
-
-              if (data.matchStart && data.matchStart.id && data.matchStart.id !== self.lastMatchStartId && self.role === 'guest') {
-                self.lastMatchStartId = data.matchStart.id;
-                const vsModalEl = document.getElementById('vsModal');
-                if (vsModalEl) vsModalEl.classList.add('hidden');
-                if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
-              }
-
-              if (data.chat && data.chat.id && data.chat.id !== self.lastCloudChatId) {
-                self.lastCloudChatId = data.chat.id;
-                self.pushChatMessage(data.chat.name, data.chat.text, data.chat.id);
-              }
-
-              if (data.players && typeof data.players === 'object') {
-                const activePlayers = {};
-                const nowMs = Date.now();
-                Object.keys(data.players).forEach((pid) => {
-                  const pInfo = data.players[pid];
-                  if (!pInfo) return;
-                  const roleKey = pInfo.role === 'guest' ? 'guest' : 'host';
-                  const roleState = data[roleKey];
-                  const lastSeen = Math.max(
-                    Number(pInfo.joinedAt) || 0,
-                    Number(roleState && roleState.updatedAt) || 0
-                  );
-                  if (pid === self.playerId || !lastSeen || (nowMs - lastSeen) < 45000) {
-                    activePlayers[pid] = pInfo;
+              self.players = data.players;
+            }
+            if (data[otherRole]) {
+              self.opponent = data[otherRole];
+              const otherName = (data[otherRole].name && String(data[otherRole].name).trim()) ? String(data[otherRole].name).trim() : 'Rakip';
+              self.setStatus('✅ ' + otherName + ' odaya katıldı! (' + Math.min(self.maxPlayers, self.getPlayerCount()) + '/' + self.maxPlayers + ') Oda: ' + code);
+              if (!announcedCloudJoin) {
+                announcedCloudJoin = true;
+                try {
+                  const toastEl = document.getElementById('toast');
+                  if (toastEl) {
+                    toastEl.textContent = '🎮 ' + otherName + ' odaya katıldı!';
+                    toastEl.className = '';
+                    toastEl.classList.remove('hidden');
+                    window.setTimeout(() => toastEl.classList.add('hidden'), 2800);
                   }
-                });
-                const cloudIds = Object.keys(activePlayers);
-                if (self.role === 'guest' && cloudIds.length > self.maxPlayers && !activePlayers[self.playerId]) {
-                  self.leaveRoom();
-                  self.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
-                  return;
-                }
-                self.players = activePlayers;
+                } catch (e) {}
               }
-              const pCount = Math.min(self.maxPlayers, Math.max(1, self.getPlayerCount()));
-              const otherNames = Object.values(self.players || {})
-                .filter((p) => p && p.id !== self.playerId)
-                .map((p) => p.name || 'Oyuncu');
-
-              if (pCount > 1 && otherNames.length > 0) {
-                const latestName = otherNames[otherNames.length - 1];
-                if (self.role === 'host') {
-                  self.setStatus('✅ ' + latestName + ' odaya katıldı! (' + pCount + '/' + self.maxPlayers + ') Oda: ' + code);
-                } else {
-                  self.setStatus('✅ Odadasın! (' + pCount + '/' + self.maxPlayers + ') Oda: ' + code + ' — Kurucunun başlatması bekleniyor...');
-                }
-                if (pCount > lastCount) {
-                  try {
-                    const toastEl = document.getElementById('toast');
-                    if (toastEl) {
-                      toastEl.textContent = '🎮 ' + latestName + ' odaya katıldı! (' + pCount + '/' + self.maxPlayers + ')';
-                      toastEl.className = '';
-                      toastEl.classList.remove('hidden');
-                      window.setTimeout(() => toastEl.classList.add('hidden'), 2800);
-                    }
-                  } catch (e) {}
-                }
-              }
-              lastCount = pCount;
-
-              if (data[otherRole]) {
-                self.opponent = data[otherRole];
-              }
-
-              // Yarışı Başlat butonu SADECE odayı kuran kişide (host) görünsün
               const btnStart = document.getElementById('btnVsStartMatch');
-              if (btnStart) {
-                if (self.role === 'host' && (pCount > 1 || self.opponent)) {
-                  btnStart.classList.remove('hidden');
-                } else {
-                  btnStart.classList.add('hidden');
-                }
-              }
-            }, (err) => {
-              if (unsubRoom) {
-                try { unsubRoom(); } catch (e) {}
-                unsubRoom = null;
-              }
-              if (isFirestorePermissionOrUnavailable(err)) firestoreBlocked = true;
-              if (!roomErrorLogged) {
-                roomErrorLogged = true;
-                self.setStatus('⚠️ Bulut oda bağlantısı kurulamadı (yerel mod aktif).');
-              }
-            });
-          };
-          connectCloudRoom();
+              if (btnStart) btnStart.classList.remove('hidden');
+            }
+          }, (err) => {
+            console.warn('VS Cloud sync error:', err);
+          });
         };
 
-        let cloudSyncTimer = 0;
         const origTick = window.VsManager.tick.bind(window.VsManager);
         window.VsManager.tick = function (dt) {
           origTick(dt);
-          if (!this.active || !this.roomCode || !currentUser || firestoreBlocked) return;
-          cloudSyncTimer += dt;
-          if (cloudSyncTimer < 0.12) return; // Saniyede ~8 kez buluta gönder
-          cloudSyncTimer = 0;
+          if (!this.active || !this.roomCode || !currentUser) return;
+          if (this.syncTimer !== 0) return; // Sadece gönderim aralığında buluta yaz
 
           try {
             const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'vs_rooms', String(this.roomCode));
@@ -7444,9 +7318,7 @@
             payload[fieldKey] = this.lastPayload || {
               charId: 'souris', worldX: 0, h: 0, angle: 0, score: 0, alive: true, updatedAt: Date.now()
             };
-            setDoc(roomRef, payload, { merge: true }).catch((err) => {
-              if (isFirestorePermissionOrUnavailable(err)) firestoreBlocked = true;
-            });
+            setDoc(roomRef, payload, { merge: true }).catch(() => {});
           } catch (e) {}
         };
 
@@ -7520,6 +7392,13 @@
           if (!cafeCooldownInterval) {
             cafeCooldownInterval = window.setInterval(updateCafeCooldownUI, 250);
           }
+        }
+
+        function startCafeCooldown() {
+          cafeLastPostAt = Date.now();
+          updateCafeCooldownUI();
+          if (cafeCooldownInterval) window.clearInterval(cafeCooldownInterval);
+          cafeCooldownInterval = window.setInterval(updateCafeCooldownUI, 250);
         }
 
         function renderCafeTopics() {
@@ -7751,59 +7630,19 @@
         }
 
         window.CafeManager = {
-          open: async function () {
-            cloudListenersEnabled = true;
-            cafeErrorLogged = false;
-            try { await authReadyPromise; } catch (e) {}
-            if (!currentUser && auth.currentUser) currentUser = auth.currentUser;
+          open: function () {
             if (!currentUser) {
               if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Bağlanıyor...</div>';
               return;
             }
-            if (firestoreBlocked) {
-              if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Café şu an çevrimdışı (yerel/izin kısıtı).</div>';
-              return;
+            if (!unsubCafe) {
+              unsubCafe = onSnapshot(cafeColRef, handleCafeSnapshot, () => {
+                if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Konular yüklenemedi.</div>';
+              });
             }
-            if (unsubCafe) {
-              try { unsubCafe(); } catch (e) {}
-              unsubCafe = null;
-            }
-            unsubCafe = onSnapshot(cafeColRef, handleCafeSnapshot, (err) => {
-              if (unsubCafe) {
-                try { unsubCafe(); } catch (e) {}
-                unsubCafe = null;
-              }
-              if (isFirestorePermissionOrUnavailable(err)) firestoreBlocked = true;
-              if (!cafeErrorLogged) {
-                cafeErrorLogged = true;
-              }
-              if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Café şu an çevrimdışı. Yenile ile tekrar deneyebilirsin.</div>';
-            });
             updateCafeCooldownUI();
           },
-          close: function () {
-            cloudListenersEnabled = false;
-            if (unsubCafe) {
-              try { unsubCafe(); } catch (e) {}
-              unsubCafe = null;
-            }
-          },
           refresh: async function () {
-            cafeErrorLogged = false;
-            try { await authReadyPromise; } catch (e) {}
-            if (!currentUser && auth.currentUser) currentUser = auth.currentUser;
-            if (!currentUser || firestoreBlocked) return;
-            try {
-              const snap = await getDocs(cafeColRef);
-              handleCafeSnapshot(snap);
-            } catch (e) {
-              if (isFirestorePermissionOrUnavailable(e)) firestoreBlocked = true;
-              if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Bağlantı kurulamadı.</div>';
-            }
-          },
-          refresh: async function () {
-            try { await authReadyPromise; } catch (e) {}
-            if (!currentUser && auth.currentUser) currentUser = auth.currentUser;
             if (!currentUser) return;
             try {
               const snap = await getDocs(cafeColRef);
@@ -7834,7 +7673,6 @@
               if (elFormNew) elFormNew.classList.add('hidden');
               if (elBtnCreate) elBtnCreate.classList.remove('hidden');
               startCafeTopicCooldown();
-              await this.refresh();
             } catch (e) {}
           },
           sendMessage: async function (text) {
@@ -7853,19 +7691,17 @@
               updateCafeCooldownUI();
               return;
             }
+            const topic = cafeTopics.find((t) => t.id === activeTopicId);
+            if (!topic) return;
             const author = (currentUser.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu')).trim();
             const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
             const avatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
             const now = Date.now();
-            const topicRef = doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', activeTopicId);
+            const newMsgs = (Array.isArray(topic.messages) ? topic.messages.slice(-49) : []).concat([
+              { uid: currentUser.uid, author: author, title: tInfo.display, titleTier: tInfo.tier, avatar: avatar, text: text.slice(0, 180), ts: now }
+            ]);
             try {
-              const freshSnap = await getDoc(topicRef);
-              const freshData = freshSnap.exists() ? (freshSnap.data() || {}) : {};
-              const baseMsgs = Array.isArray(freshData.messages) ? freshData.messages.slice(-49) : [];
-              const newMsgs = baseMsgs.concat([
-                { uid: currentUser.uid, author: author, title: tInfo.display, titleTier: tInfo.tier, avatar: avatar, text: text.slice(0, 180), ts: now }
-              ]);
-              await updateDoc(topicRef, {
+              await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', activeTopicId), {
                 messages: newMsgs,
                 lastMessageAt: now
               });
@@ -7874,15 +7710,6 @@
             } catch (e) {}
           }
         };
-
-        const btnCafeCloseEl = document.getElementById('btnCafeClose');
-        if (btnCafeCloseEl) {
-          btnCafeCloseEl.addEventListener('click', () => {
-            if (window.CafeManager && typeof window.CafeManager.close === 'function') {
-              window.CafeManager.close();
-            }
-          });
-        }
       }
     } catch (e) {
       console.warn('Cloud VS unavailable, falling back to local mode.');
