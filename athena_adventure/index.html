@@ -6042,10 +6042,8 @@
         });
         bindSafe(dom.btnCafeClose, 'click', function () {
           if (dom.cafeModal) dom.cafeModal.classList.add('hidden');
-        });
-        bindSafe(dom.btnCafeRefresh, 'click', function () {
-          if (window.CafeManager && typeof window.CafeManager.refresh === 'function') {
-            window.CafeManager.refresh();
+          if (window.CafeManager && typeof window.CafeManager.close === 'function') {
+            window.CafeManager.close();
           }
         });
         bindSafe(dom.btnCafeCreateTopic, 'click', function () {
@@ -6828,11 +6826,12 @@
       signOut,
       updateProfile
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, setLogLevel, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, setLogLevel, doc, getDoc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     try {
       setLogLevel('silent');
-      const appId = typeof __app_id !== 'undefined' ? __app_id : 'athena-adventure';
+      // Tüm platformlarda (Preview, GitHub, Cloudflare) herkesin aynı Café ve VS odasında buluşması için sabit appId
+      const appId = 'athena-adventure';
       const defaultConfig = {
         apiKey: "AIzaSyDVdPZe0MJ7J7M5NeEVKV9sytPCZkGFx4Y",
         authDomain: "athenaadventure-43054.firebaseapp.com",
@@ -6927,6 +6926,9 @@
           if (!loggedIn) {
             const elCafeModal = document.getElementById('cafeModal');
             if (elCafeModal) elCafeModal.classList.add('hidden');
+            if (window.CafeManager && typeof window.CafeManager.close === 'function') {
+              window.CafeManager.close();
+            }
           }
           if (loggedIn) {
             const dispName = u.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu');
@@ -7230,9 +7232,9 @@
         };
 
         /* =====================================================================
-           CAFÉ BULUT MESAJLAŞMA SİSTEMİ (Konu: 30dk, Mesaj: 2sn cooldown, 2 saat otomatik silme)
+           CAFÉ BULUT MESAJLAŞMA SİSTEMİ (Konu: 30dk, Mesaj: 2sn cooldown, 1 saat otomatik silme)
            ===================================================================== */
-        const CAFE_TTL_MS = 2 * 60 * 60 * 1000; // 2 saat
+        const CAFE_TTL_MS = 60 * 60 * 1000; // 1 saat
         const CAFE_TOPIC_COOLDOWN_MS = 30 * 60 * 1000; // 30 dakika
         const CAFE_MSG_COOLDOWN_MS = 2 * 1000; // 2 saniye
         const authorColors = ['#a9e34b', '#74c0fc', '#ff85b3', '#d0bfff', '#ffc078', '#63e6be'];
@@ -7245,6 +7247,54 @@
 
         let cafeTopics = [];
         let activeTopicId = null;
+        const cafeColRef = collection(db, 'artifacts', appId, 'public', 'data', 'cafe_topics');
+
+        const elTopics = document.getElementById('cafeTopicsList');
+        const elMsgs = document.getElementById('cafeMessagesList');
+        const elMsgInput = document.getElementById('cafeMessageInput');
+        const elBtnSubmitMsg = document.getElementById('btnCafeSubmitMsg');
+        const elTitleIn = document.getElementById('cafeNewTopicTitle');
+        const elBodyIn = document.getElementById('cafeNewTopicBody');
+        const elFormNew = document.getElementById('cafeNewTopicForm');
+        const elBtnCreate = document.getElementById('btnCafeCreateTopic');
+        const elBtnRefresh = document.getElementById('btnCafeRefresh');
+
+        if (elBtnRefresh) {
+          elBtnRefresh.addEventListener('click', () => {
+            if (window.CafeManager && typeof window.CafeManager.refresh === 'function') {
+              window.CafeManager.refresh();
+            }
+          });
+        }
+
+        function showCafeToast(msg) {
+          try {
+            const toastEl = document.getElementById('toast');
+            if (!toastEl) return;
+            toastEl.textContent = msg;
+            toastEl.className = '';
+            toastEl.classList.remove('hidden');
+            window.setTimeout(() => toastEl.classList.add('hidden'), 2600);
+          } catch (e) {}
+        }
+
+        function isCafeAdmin() {
+          if (!isRealAccount(currentUser)) return false;
+          if (window.SaveManager) {
+            if (window.SaveManager.getSourisName() === 'Xq_p') return true;
+            const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : null;
+            if (tInfo && (tInfo.id === 'admin' || tInfo.display === '<ADMİN>')) return true;
+          }
+          return false;
+        }
+
+        function formatCooldownMinSec(ms) {
+          const totalSec = Math.max(1, Math.ceil(ms / 1000));
+          const m = Math.floor(totalSec / 60);
+          const s = totalSec % 60;
+          return m + 'd ' + (s < 10 ? '0' : '') + s + 's';
+        }
+
         let cafeLastTopicAt = Number(localStorage.getItem('cafe_last_topic_at') || 0);
         if (!Number.isFinite(cafeLastTopicAt) || cafeLastTopicAt < 0 || cafeLastTopicAt > Date.now()) {
           cafeLastTopicAt = 0;
@@ -7257,92 +7307,34 @@
         }
         let cafeCooldownInterval = null;
         let unsubCafe = null;
-
-        function isCafeAdmin() {
-          if (!isRealAccount(currentUser) || !window.SaveManager) return false;
-          const earned = typeof window.SaveManager.getSourisEarnedTitles === 'function'
-            ? window.SaveManager.getSourisEarnedTitles()
-            : [];
-          return earned.indexOf('admin') >= 0 || window.SaveManager.getSourisName() === 'Xq_p';
-        }
-
-        function showCafeToast(msg) {
-          const toastEl = document.getElementById('toast');
-          if (!toastEl) return;
-          toastEl.textContent = msg;
-          toastEl.className = '';
-          toastEl.classList.remove('hidden');
-          window.setTimeout(() => toastEl.classList.add('hidden'), 2200);
-        }
-
-        async function deleteCafeTopic(topicId) {
-          if (!isCafeAdmin() || !topicId) return;
-          try {
-            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId));
-            cafeTopics = cafeTopics.filter((t) => t.id !== topicId);
-            if (activeTopicId === topicId) {
-              activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
-            }
-            renderCafeTopics();
-            renderCafeMessages();
-            showCafeToast('🗑️ Konu silindi');
-          } catch (e) {
-            showCafeToast('⚠️ Konu silinemedi!');
-          }
-        }
-
-        async function deleteCafeMessage(topicId, msgIndex, msgTs) {
-          if (!isCafeAdmin() || !topicId) return;
-          const topic = cafeTopics.find((t) => t.id === topicId);
-          if (!topic || !Array.isArray(topic.messages)) return;
-          const updatedMsgs = topic.messages.filter((m, idx) => {
-            if (idx === msgIndex && (msgTs === undefined || m.ts === msgTs)) return false;
-            return true;
-          });
-          try {
-            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId), {
-              messages: updatedMsgs
-            });
-            topic.messages = updatedMsgs;
-            renderCafeTopics();
-            renderCafeMessages();
-            showCafeToast('🗑️ Mesaj silindi');
-          } catch (e) {
-            showCafeToast('⚠️ Mesaj silinemedi!');
-          }
-        }
-
-        const elTopics = document.getElementById('cafeTopicsList');
-        const elMsgs = document.getElementById('cafeMessagesList');
-        const elMsgInput = document.getElementById('cafeMessageInput');
-        const elBtnSubmit = document.getElementById('btnCafeSubmitMsg');
-        const elBtnCreate = document.getElementById('btnCafeCreateTopic');
-        const elFormNew = document.getElementById('cafeNewTopicForm');
-        const elTitleIn = document.getElementById('cafeNewTopicTitle');
-        const elBodyIn = document.getElementById('cafeNewTopicBody');
-
-        function formatCooldownMinSec(ms) {
-          const totalSec = Math.max(0, Math.ceil(ms / 1000));
-          const min = Math.floor(totalSec / 60);
-          const sec = totalSec % 60;
-          if (min > 0) return min + 'd ' + (sec < 10 ? '0' : '') + sec + 's';
-          return sec + 's';
-        }
+        let cafeReconnectTimer = null;
 
         function updateCafeCooldownUI() {
           const now = Date.now();
-          const msgRemMs = Math.max(0, CAFE_MSG_COOLDOWN_MS - (now - cafeLastMsgAt));
-          const msgRemSec = Math.ceil(msgRemMs / 1000);
-          if (elBtnSubmit) {
-            elBtnSubmit.disabled = msgRemMs > 0;
-            elBtnSubmit.textContent = msgRemMs > 0 ? ('Bekle (' + msgRemSec + 's)') : 'Gönder';
-          }
-          const topicRemMs = Math.max(0, CAFE_TOPIC_COOLDOWN_MS - (now - cafeLastTopicAt));
+          const topicRem = CAFE_TOPIC_COOLDOWN_MS - (now - cafeLastTopicAt);
+          const msgRem = CAFE_MSG_COOLDOWN_MS - (now - cafeLastMsgAt);
+
           if (elBtnCreate) {
-            elBtnCreate.disabled = topicRemMs > 0;
-            elBtnCreate.textContent = topicRemMs > 0 ? ('Yeni Konu (' + formatCooldownMinSec(topicRemMs) + ')') : 'Yeni Konu Aç';
+            if (topicRem > 0) {
+              elBtnCreate.disabled = true;
+              elBtnCreate.textContent = 'Yeni Konu (' + formatCooldownMinSec(topicRem) + ')';
+            } else {
+              elBtnCreate.disabled = false;
+              elBtnCreate.textContent = 'Yeni Konu Aç';
+            }
           }
-          if (msgRemMs > 0 || topicRemMs > 0) {
+
+          if (elBtnSubmitMsg) {
+            if (msgRem > 0) {
+              elBtnSubmitMsg.disabled = true;
+              elBtnSubmitMsg.textContent = 'Bekle (' + Math.ceil(msgRem / 1000) + 's)';
+            } else {
+              elBtnSubmitMsg.disabled = false;
+              elBtnSubmitMsg.textContent = 'Gönder';
+            }
+          }
+
+          if (topicRem > 0 || msgRem > 0) {
             if (!cafeCooldownInterval) {
               cafeCooldownInterval = window.setInterval(updateCafeCooldownUI, 250);
             }
@@ -7364,23 +7356,66 @@
           updateCafeCooldownUI();
         }
 
+        async function deleteCafeTopic(topicId) {
+          if (!isCafeAdmin() || !topicId) return;
+          try {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId));
+            cafeTopics = cafeTopics.filter((t) => t.id !== topicId);
+            if (activeTopicId === topicId) {
+              activeTopicId = cafeTopics.length ? cafeTopics[0].id : null;
+            }
+            renderCafeTopics();
+            renderCafeMessages();
+            showCafeToast('🗑 Konu silindi.');
+          } catch (e) {
+            showCafeToast('⚠️ Konu silinemedi.');
+          }
+        }
+
+        async function deleteCafeMessage(topicId, msgIdx, msgTs) {
+          if (!isCafeAdmin() || !topicId) return;
+          const topic = cafeTopics.find((t) => t.id === topicId);
+          if (!topic || !Array.isArray(topic.messages)) return;
+          const updatedMsgs = topic.messages.filter((m, i) => !(i === msgIdx && (msgTs === undefined || m.ts === msgTs)));
+          try {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', topicId), {
+              messages: updatedMsgs
+            });
+            topic.messages = updatedMsgs;
+            renderCafeTopics();
+            renderCafeMessages();
+            showCafeToast('🗑 Mesaj silindi.');
+          } catch (e) {
+            showCafeToast('⚠️ Mesaj silinemedi.');
+          }
+        }
+
         function renderCafeTopics() {
           if (!elTopics) return;
           elTopics.innerHTML = '';
           if (!cafeTopics.length) {
-            elTopics.innerHTML = '<div class="cafe-empty">Henüz aktif konu yok. İlk konuyu sen aç!</div>';
+            elTopics.innerHTML = '<div class="cafe-empty">Henüz açık konu yok. İlk konuyu sen aç!</div>';
             return;
           }
+          const canAdminDelete = isCafeAdmin();
           cafeTopics.forEach((t) => {
-            const div = document.createElement('div');
-            div.className = 'cafe-topic-item' + (t.id === activeTopicId ? ' active' : '');
-            const headDiv = document.createElement('div');
-            headDiv.className = 'cafe-topic-head';
-            const titleDiv = document.createElement('div');
-            titleDiv.className = 'cafe-topic-title';
-            titleDiv.textContent = t.title || 'Başlıksız';
-            headDiv.appendChild(titleDiv);
-            if (isCafeAdmin()) {
+            const item = document.createElement('div');
+            item.className = 'cafe-topic-item' + (t.id === activeTopicId ? ' active' : '');
+            item.addEventListener('click', () => {
+              activeTopicId = t.id;
+              renderCafeTopics();
+              renderCafeMessages();
+            });
+
+            const head = document.createElement('div');
+            head.className = 'cafe-topic-head';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'cafe-topic-title';
+            titleEl.textContent = t.title || 'Konu';
+            head.appendChild(titleEl);
+
+            if (canAdminDelete) {
               const delBtn = document.createElement('button');
               delBtn.type = 'button';
               delBtn.className = 'cafe-del-btn';
@@ -7390,20 +7425,49 @@
                 ev.stopPropagation();
                 deleteCafeTopic(t.id);
               });
-              headDiv.appendChild(delBtn);
+              head.appendChild(delBtn);
             }
-            const metaDiv = document.createElement('div');
-            metaDiv.className = 'cafe-topic-meta';
-            const cnt = Array.isArray(t.messages) ? t.messages.length : 0;
-            metaDiv.innerHTML = '<b>' + cnt + '</b>, ' + (t.author || 'Oyuncu');
-            div.appendChild(headDiv);
-            div.appendChild(metaDiv);
-            div.addEventListener('click', () => {
-              activeTopicId = t.id;
-              renderCafeTopics();
-              renderCafeMessages();
-            });
-            elTopics.appendChild(div);
+
+            const count = Array.isArray(t.messages) ? t.messages.length : 0;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'cafe-topic-meta';
+            metaEl.innerHTML = '<b>' + String(t.author || 'Oyuncu').replace(/</g, '&lt;') + '</b> • ' + count + ' mesaj';
+
+            item.appendChild(head);
+            item.appendChild(metaEl);
+            elTopics.appendChild(item);
+          });
+        }
+
+        function stopCafeListener() {
+          if (cafeReconnectTimer) {
+            window.clearTimeout(cafeReconnectTimer);
+            cafeReconnectTimer = null;
+          }
+          if (unsubCafe) {
+            try { unsubCafe(); } catch (e) {}
+            unsubCafe = null;
+          }
+        }
+
+        function startCafeListener() {
+          stopCafeListener();
+          if (!isRealAccount(currentUser)) return;
+          unsubCafe = onSnapshot(cafeColRef, (snap) => {
+            handleCafeSnapshot(snap);
+          }, (err) => {
+            stopCafeListener();
+            const code = (err && err.code) ? ' [' + err.code + ']' : '';
+            if (elTopics && !cafeTopics.length) {
+              elTopics.innerHTML = '<div class="cafe-empty">Bağlantı yenileniyor...' + code + '</div>';
+            }
+            const modal = document.getElementById('cafeModal');
+            if (modal && !modal.classList.contains('hidden') && isRealAccount(currentUser)) {
+              cafeReconnectTimer = window.setTimeout(() => {
+                cafeReconnectTimer = null;
+                startCafeListener();
+              }, 3000);
+            }
           });
         }
 
@@ -7485,8 +7549,6 @@
           });
           elMsgs.scrollTop = elMsgs.scrollHeight;
         }
-
-        const cafeColRef = collection(db, 'artifacts', appId, 'public', 'data', 'cafe_topics');
 
         async function openCafeUserProfile(msg) {
           const modal = document.getElementById('profileModal');
@@ -7597,15 +7659,15 @@
 
         function handleCafeSnapshot(snap) {
           const now = Date.now();
+          const fromCache = !!(snap && snap.metadata && snap.metadata.fromCache);
           const list = [];
           snap.forEach((d) => {
             const data = d.data() || {};
             const lastAt = Number(data.lastMessageAt) || Number(data.createdAt) || 0;
-            // 2 saattir hiç yazılmayan konuları otomatik sil
-            if (lastAt > 0 && (now - lastAt) >= CAFE_TTL_MS) {
-              if (currentUser) {
-                deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', d.id)).catch(() => {});
-              }
+            const isExpired = lastAt > 0 && (now - lastAt) >= CAFE_TTL_MS;
+            // Sadece önbellek dışı canlı veride ve konu sahibi/admin tarafından silinir (cihaz saati farkı yüzünden başkalarının konuları silinmez)
+            if (isExpired && !fromCache && currentUser && (isCafeAdmin() || data.authorUid === currentUser.uid)) {
+              deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', d.id)).catch(() => {});
               return;
             }
             list.push({ id: d.id, ...data });
@@ -7626,21 +7688,25 @@
             if (!isRealAccount(currentUser)) {
               const elCafeModal = document.getElementById('cafeModal');
               if (elCafeModal) elCafeModal.classList.add('hidden');
+              stopCafeListener();
               return;
             }
-            if (!unsubCafe) {
-              unsubCafe = onSnapshot(cafeColRef, handleCafeSnapshot, () => {
-                if (elTopics) elTopics.innerHTML = '<div class="cafe-empty">Konular yüklenemedi.</div>';
-              });
-            }
+            startCafeListener();
             updateCafeCooldownUI();
           },
+          close: function () {
+            stopCafeListener();
+          },
           refresh: async function () {
-            if (!currentUser) return;
+            if (!isRealAccount(currentUser)) return;
+            startCafeListener();
             try {
               const snap = await getDocs(cafeColRef);
               handleCafeSnapshot(snap);
-            } catch (e) {}
+            } catch (e) {
+              const code = (e && e.code) ? ' [' + e.code + ']' : '';
+              showCafeToast('⚠️ Café yenilenemedi' + code);
+            }
           },
           createTopic: async function (title, firstMsg) {
             if (!isRealAccount(currentUser)) return;
@@ -7660,22 +7726,36 @@
 
             const author = (currentUser.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu')).trim();
             const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
-            const avatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
+            const rawAvatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
+            const avatar = rawAvatar.length <= 25000 ? rawAvatar : '';
+            const firstMsgObj = {
+              id: now + '_' + Math.random().toString(36).slice(2, 6),
+              uid: currentUser.uid,
+              author: author,
+              title: tInfo.display,
+              titleTier: tInfo.tier,
+              avatar: avatar,
+              text: firstMsg.slice(0, 180),
+              ts: now
+            };
             try {
               const ref = await addDoc(cafeColRef, {
                 title: title.slice(0, 48),
                 author: author,
+                authorUid: currentUser.uid,
                 createdAt: now,
                 lastMessageAt: now,
-                messages: [{ uid: currentUser.uid, author: author, title: tInfo.display, titleTier: tInfo.tier, avatar: avatar, text: firstMsg.slice(0, 180), ts: now }]
+                messages: [firstMsgObj]
               });
               activeTopicId = ref.id;
+              if (!unsubCafe) startCafeListener();
             } catch (e) {
               // Hata olursa süreyi sıfırla ki tekrar deneyebilsin
               cafeLastTopicAt = 0;
               try { localStorage.removeItem('cafe_last_topic_at'); } catch (err) {}
               updateCafeCooldownUI();
-              showCafeToast('⚠️ Konu oluşturulamadı, tekrar dene.');
+              const code = (e && e.code) ? ' [' + e.code + ']' : '';
+              showCafeToast('⚠️ Konu oluşturulamadı' + code);
             }
           },
           sendMessage: async function (text) {
@@ -7700,22 +7780,33 @@
 
             const author = (currentUser.displayName || (window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu')).trim();
             const tInfo = (typeof window.getCurrentTitleInfo === 'function') ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
-            const avatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
-            const newMsgObj = { uid: currentUser.uid, author: author, title: tInfo.display, titleTier: tInfo.tier, avatar: avatar, text: text.slice(0, 180), ts: now };
-            const newMsgs = (Array.isArray(topic.messages) ? topic.messages.slice(-49) : []).concat([newMsgObj]);
+            const rawAvatar = (window.SaveManager && typeof window.SaveManager.getSourisAvatar === 'function') ? window.SaveManager.getSourisAvatar() : '';
+            const avatar = rawAvatar.length <= 25000 ? rawAvatar : '';
+            const newMsgObj = {
+              id: now + '_' + Math.random().toString(36).slice(2, 6),
+              uid: currentUser.uid,
+              author: author,
+              title: tInfo.display,
+              titleTier: tInfo.tier,
+              avatar: avatar,
+              text: text.slice(0, 180),
+              ts: now
+            };
 
-            topic.messages = newMsgs;
+            const localMsgs = (Array.isArray(topic.messages) ? topic.messages : []).concat([newMsgObj]);
+            topic.messages = localMsgs;
             topic.lastMessageAt = now;
             renderCafeTopics();
             renderCafeMessages();
 
             try {
               await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cafe_topics', activeTopicId), {
-                messages: newMsgs,
+                messages: arrayUnion(newMsgObj),
                 lastMessageAt: now
               });
             } catch (e) {
-              showCafeToast('⚠️ Mesaj gönderilemedi, tekrar dene.');
+              const code = (e && e.code) ? ' [' + e.code + ']' : '';
+              showCafeToast('⚠️ Mesaj gönderilemedi' + code);
             }
           }
         };
