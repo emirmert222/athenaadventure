@@ -1578,7 +1578,7 @@
           </svg>
         </div>
         <h1 class="intro-title">Athena Adventure</h1>
-        <p class="intro-subtitle">Sürüm: 2.0 <span class="heart-beat">❤️</span></p>
+        <p class="intro-subtitle">Sürüm: 2.1 <span class="heart-beat">❤️</span></p>
         <div class="intro-actions">
           <button type="button" class="btn-primary" id="btnIntroStart">Başla ✨</button>
           <button type="button" class="btn-about" id="btnAbout">Hakkında</button>
@@ -2922,6 +2922,8 @@
         lastUnlockedBanner: '',
         activeEmoji: null,
         emojiTimer: 0,
+        emojiAt: 0,
+        deadAt: 0,
         fireballs: [],
         fireballCooldown: 0,
         snowflakeCooldown: 0,
@@ -3335,6 +3337,8 @@
         state.lightningTimer = 0;
         state.activeEmoji = null;
         state.emojiTimer = 0;
+        state.emojiAt = 0;
+        state.deadAt = 0;
         state.player = {
           worldX: 0,
           h: 0,
@@ -3362,6 +3366,12 @@
         generateAhead();
         syncOverlays();
         updateHUD();
+        if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
+          window.VsManager.waitingInLobby = false;
+          window.VsManager.matchInProgress = true;
+          window.VsManager.resetOpponentEffects();
+          window.VsManager.sendImmediateState(true);
+        }
         try {
           if (charId === 'black_maliketh') MusicEngine.startTrack('souls_epic');
           else if (charId === 'athena') MusicEngine.startTrack('athena');
@@ -3369,26 +3379,41 @@
         } catch (e) {}
       }
 
-      function triggerGameOver() {
-        state.mode = 'gameover';
-        state.gameOverAt = performance.now();
+      function returnToVsLobby(isWaiting, toastMsg) {
+        if (window._vsReturnTimer) {
+          window.clearTimeout(window._vsReturnTimer);
+          window._vsReturnTimer = null;
+        }
+        MusicEngine.stopMusic();
+        state.mode = 'select';
         state.braking = false;
-        state.shakeTimer = 0.35;
-        state.shakeMag = 11;
-        MusicEngine.playHit();
-        try { MusicEngine.setTrack('menu'); } catch (e) {}
+        state.obstacles = [];
+        state.cheeses = [];
+        state.ramps = [];
+        if (window.VsManager) {
+          window.VsManager.waitingInLobby = !!isWaiting;
+          window.VsManager.matchInProgress = !!isWaiting;
+          window.VsManager.syncSettingsUI();
+          window.VsManager.renderPlayersList();
+          window.VsManager.updateLobbyState();
+        }
+        syncOverlays();
+        syncSelectUI();
+        if (dom.vsModal) dom.vsModal.classList.remove('hidden');
+        if (toastMsg) showToast(toastMsg, '', 2800);
+      }
+      window.returnToVsLobby = returnToVsLobby;
 
-        // Karakterin temasına uygun parçacıklı yok olma efekti
-        const charColors = state.selectedChar === 'black_maliketh'
+      function spawnDeathEffect(px, ph, charId) {
+        const charColors = charId === 'black_maliketh'
           ? ['#ff4d6d', '#a4133c', '#2a2230', '#ffd166', '#160912']
-          : (state.selectedChar === 'athena'
+          : (charId === 'athena'
             ? (isAthenaEternalForm()
               ? ['#ff66c4', '#ffe3f5', '#ff3399', '#ffe066']
               : ['#ff85b3', '#ffffff', '#ffd6e8', '#e64980'])
             : ['#b57b56', '#8d5b3e', '#f2c6d4', '#ffd43b']);
 
-        const px = state.player.worldX;
-        const py = groundY(px) - state.player.h - 20;
+        const py = groundY(px) - ph - 20;
         for (let i = 0; i < 42; i++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 80 + Math.random() * 290;
@@ -3403,14 +3428,50 @@
             color: charColors[i % charColors.length]
           });
         }
-        if (state.selectedChar === 'athena') {
-          spawnFlowerBurst(px, state.player.h + 18, 16);
+        if (charId === 'athena') {
+          spawnFlowerBurst(px, ph + 18, 16);
         }
-        spawnSnowBurst(px, state.player.h + 10, 12, 1.1);
+        spawnSnowBurst(px, ph + 10, 12, 1.1);
+      }
+
+      function triggerGameOver() {
+        const isOnlineVs = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode);
+        state.gameOverAt = performance.now();
+        state.deadAt = Date.now();
+        state.braking = false;
+        state.shakeTimer = 0.35;
+        state.shakeMag = 11;
+        MusicEngine.playHit();
+
+        // Karakterin temasına uygun parçacıklı yok olma efekti
+        spawnDeathEffect(state.player.worldX, state.player.h, state.selectedChar);
         SaveManager.save();
         if (window.CloudAccount && typeof window.CloudAccount.pushNow === 'function') {
           window.CloudAccount.pushNow();
         }
+
+        // Online VS: Ölen oyuncu yaşayanlar varsa odada bekler, son kalan da ölünce herkes odaya döner
+        if (isOnlineVs) {
+          state.mode = 'vs_ending';
+          window.VsManager.sendImmediateState(false);
+          const aliveOps = window.VsManager.getAliveOpponents();
+          syncOverlays();
+          if (window._vsReturnTimer) window.clearTimeout(window._vsReturnTimer);
+          if (aliveOps.length > 0) {
+            window._vsReturnTimer = window.setTimeout(function () {
+              returnToVsLobby(true, '⏳ Yarışma devam ediyor lütfen bekleyin!');
+            }, 650);
+          } else {
+            window.VsManager.broadcastRoundEnd();
+            window._vsReturnTimer = window.setTimeout(function () {
+              returnToVsLobby(false, '🏁 Herkes elendi! Oda menüsüne dönüldü.');
+            }, 750);
+          }
+          return;
+        }
+
+        state.mode = 'gameover';
+        try { MusicEngine.setTrack('menu'); } catch (e) {}
 
         const t = getCurrentTitleInfo(state.selectedChar);
         if (dom.goCharName) dom.goCharName.textContent = getCharDisplayName(state.selectedChar);
@@ -4390,6 +4451,77 @@
         c.restore();
       }
 
+      function drawMouseEmoji(c, em, elapsed, bx, baseBy) {
+        if (!em) return;
+        const by = baseBy - Math.abs(Math.sin(elapsed * 8.5)) * 12 * Math.exp(-elapsed * 1.4);
+        const popScale = elapsed < 0.28
+          ? (0.55 + Math.sin((elapsed / 0.28) * Math.PI * 0.72) * 0.62)
+          : (1.0 + Math.sin(elapsed * 8.5) * 0.08 * Math.exp(-elapsed * 1.6));
+
+        c.save();
+        c.translate(bx, by);
+        c.scale(popScale, popScale);
+        c.translate(-bx, -by);
+
+        // Fare kulakları
+        c.fillStyle = '#fff5f8';
+        c.strokeStyle = '#c8b6be';
+        c.lineWidth = 1.6;
+        c.beginPath(); c.arc(bx - 12, by - 11, 6.8, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.arc(bx + 12, by - 11, 6.8, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#ffb3c6';
+        c.beginPath(); c.arc(bx - 12, by - 11, 3.6, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(bx + 12, by - 11, 3.6, 0, Math.PI * 2); c.fill();
+
+        // Fare yüzü
+        c.fillStyle = '#fff9fc';
+        c.strokeStyle = '#c8b6be';
+        c.lineWidth = 1.8;
+        c.beginPath(); c.ellipse(bx, by, 14, 11.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+
+        // İfade (Sadece fare simgesinde)
+        c.strokeStyle = '#1f1620';
+        c.fillStyle = '#1f1620';
+        c.lineWidth = 2;
+        c.lineCap = 'round';
+        if (em === 'happy') {
+          c.beginPath(); c.arc(bx - 5, by - 2, 2.6, Math.PI, 0); c.stroke();
+          c.beginPath(); c.arc(bx + 5, by - 2, 2.6, Math.PI, 0); c.stroke();
+          c.beginPath(); c.arc(bx, by + 2.5, 4.6, 0.2, Math.PI - 0.2); c.stroke();
+        } else if (em === 'sad') {
+          c.beginPath(); c.arc(bx - 5, by - 2.5, 2, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx + 5, by - 2.5, 2, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#38bdf8';
+          c.beginPath(); c.arc(bx + 6.5, by + 1.5, 2, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx, by + 9, 4.2, Math.PI + 0.3, -0.3); c.stroke();
+        } else if (em === 'angry') {
+          c.beginPath(); c.moveTo(bx - 8, by - 5.5); c.lineTo(bx - 2.8, by - 2.8); c.stroke();
+          c.beginPath(); c.moveTo(bx + 8, by - 5.5); c.lineTo(bx + 2.8, by - 2.8); c.stroke();
+          c.beginPath(); c.arc(bx - 5, by - 1, 1.8, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx + 5, by - 1, 1.8, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx, by + 9, 4, Math.PI + 0.3, -0.3); c.stroke();
+        } else if (em === 'cool') {
+          c.fillStyle = '#111827';
+          c.fillRect(bx - 10, by - 5, 8.2, 5);
+          c.fillRect(bx + 1.8, by - 5, 8.2, 5);
+          c.fillRect(bx - 1.8, by - 3.6, 3.6, 1.8);
+          c.beginPath(); c.arc(bx, by + 3, 4.2, 0.25, Math.PI - 0.25); c.stroke();
+        } else if (em === 'surprised') {
+          c.beginPath(); c.arc(bx - 5, by - 2.5, 2.3, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx + 5, by - 2.5, 2.3, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(bx, by + 5.5, 3.2, 0, Math.PI * 2); c.stroke();
+        } else if (em === 'love') {
+          c.fillStyle = '#ff4d6d';
+          c.font = 'bold 10px sans-serif';
+          c.textBaseline = 'middle';
+          c.fillText('❤', bx - 5.2, by - 1.5);
+          c.fillText('❤', bx + 5.2, by - 1.5);
+          c.textBaseline = 'alphabetic';
+          c.beginPath(); c.arc(bx, by + 3, 4.2, 0.2, Math.PI - 0.2); c.stroke();
+        }
+        c.restore();
+      }
+
       /* =====================================================================
          14. ÇOK KATMANLI KIŞ HARİTASI
          ===================================================================== */
@@ -4850,36 +4982,60 @@
           ctx.restore();
         }
 
+        if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'vs_ending') {
+          try {
+            if (window.VsManager && window.VsManager.active) {
+              const allOps = window.VsManager.getAllOpponents();
+              for (let i = 0; i < allOps.length; i++) {
+                const op = allOps[i];
+                if (!op || !op.alive) continue;
+                const eff = window.VsManager.getSmoothOpState(op);
+                const opWorldX = eff.x;
+                const opH = eff.h;
+                const opAng = eff.ang;
+                const opChar = CHAR_CONFIG[op.charId] ? op.charId : 'souris';
+                const opCosmetics = (op.cosmetics && typeof op.cosmetics === 'object')
+                  ? op.cosmetics
+                  : { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none' };
+                const opx = opWorldX - state.cameraX;
+                const opy = groundY(opWorldX) - opH - state.cameraY;
+                const opScale = 1.06;
+
+                ctx.save();
+                ctx.globalAlpha = 1;
+                drawMouseCharacter(ctx, opChar, opx, opy, opScale, 0, opAng, false, opCosmetics);
+
+                // Rakip ünvanı, kullanıcı adı ve emojisi
+                ctx.translate(opx, opy);
+                ctx.rotate(opAng);
+                ctx.textAlign = 'center';
+                if (op.titleDisplay) {
+                  const opTier = op.titleTier || 'normal';
+                  ctx.font = '800 11px sans-serif';
+                  ctx.fillStyle = opTier === 'admin' ? '#ff2a2a' : (opTier === 'lightning' ? '#7dd3fc' : (opTier === 'mythic' ? '#ffd43b' : (opTier === 'eternal' ? '#ff66c4' : '#ffd8e8')));
+                  ctx.shadowColor = opTier === 'admin' ? 'rgba(255, 0, 0, 0.95)' : 'rgba(0,0,0,0.85)';
+                  ctx.shadowBlur = opTier === 'admin' ? 12 : 4;
+                  ctx.fillText(op.titleDisplay, 0, -68 * opScale);
+                }
+                ctx.font = '900 13px sans-serif';
+                ctx.fillStyle = '#e0f2fe';
+                ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(op.name || 'Rakip', 0, -83 * opScale);
+                ctx.shadowBlur = 0;
+
+                if (eff.emoji && eff.emojiTimer > 0) {
+                  drawMouseEmoji(ctx, eff.emoji, 2.0 - eff.emojiTimer, 0, -110 * opScale);
+                }
+                ctx.restore();
+              }
+            }
+          } catch (e) {}
+        }
+
         if (state.mode === 'playing' || state.mode === 'paused') {
           const p = state.player;
           const charScale = state.selectedChar === 'athena' ? (1.06 * getAthenaVisualScale()) : 1.06;
-          try {
-            if (window.VsManager && window.VsManager.active && window.VsManager.opponent) {
-              const op = window.VsManager.opponent;
-              const targetX = Number(op.worldX) || 0;
-              const targetH = Number(op.h) || 0;
-              const targetAng = Number(op.angle) || 0;
-              if (window.VsManager._opSmoothX === undefined || Math.abs(targetX - window.VsManager._opSmoothX) > 350) {
-                window.VsManager._opSmoothX = targetX;
-                window.VsManager._opSmoothH = targetH;
-                window.VsManager._opSmoothAng = targetAng;
-              } else {
-                window.VsManager._opSmoothX += (targetX - window.VsManager._opSmoothX) * 0.22;
-                window.VsManager._opSmoothH += (targetH - window.VsManager._opSmoothH) * 0.22;
-                window.VsManager._opSmoothAng += (targetAng - window.VsManager._opSmoothAng) * 0.22;
-              }
-              const opWorldX = window.VsManager._opSmoothX;
-              const opH = window.VsManager._opSmoothH;
-              const opChar = CHAR_CONFIG[op.charId] ? op.charId : 'souris';
-              const opCosmetics = (op.cosmetics && typeof op.cosmetics === 'object')
-                ? op.cosmetics
-                : { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none' };
-              ctx.save();
-              ctx.globalAlpha = op.alive ? 0.55 : 0.25;
-              drawMouseCharacter(ctx, opChar, opWorldX - state.cameraX, groundY(opWorldX) - opH - state.cameraY, 1.0, 0, window.VsManager._opSmoothAng, false, opCosmetics);
-              ctx.restore();
-            }
-          } catch (e) {}
           // Kullanıcı adı, ünvan ve emoji balonu (karakterin eğimine göre şekil alır)
           const px = p.worldX - state.cameraX;
           const py = groundY(p.worldX) - p.h - state.cameraY;
@@ -4906,77 +5062,7 @@
 
           // Emoji (kullanıcı adının üstünde, sadece fare simgesi olarak)
           if (state.activeEmoji && state.emojiTimer > 0) {
-            const elapsed = 2.0 - state.emojiTimer;
-            const bx = 0;
-            const baseBy = -110 * charScale;
-            const by = baseBy - Math.abs(Math.sin(elapsed * 8.5)) * 12 * Math.exp(-elapsed * 1.4);
-            const popScale = elapsed < 0.28
-              ? (0.55 + Math.sin((elapsed / 0.28) * Math.PI * 0.72) * 0.62)
-              : (1.0 + Math.sin(elapsed * 8.5) * 0.08 * Math.exp(-elapsed * 1.6));
-            const em = state.activeEmoji;
-
-            ctx.save();
-            ctx.translate(bx, by);
-            ctx.scale(popScale, popScale);
-            ctx.translate(-bx, -by);
-
-            // Fare kulakları
-            ctx.fillStyle = '#fff5f8';
-            ctx.strokeStyle = '#c8b6be';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath(); ctx.arc(bx - 12, by - 11, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.beginPath(); ctx.arc(bx + 12, by - 11, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#ffb3c6';
-            ctx.beginPath(); ctx.arc(bx - 12, by - 11, 3.6, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(bx + 12, by - 11, 3.6, 0, Math.PI * 2); ctx.fill();
-
-            // Fare yüzü
-            ctx.fillStyle = '#fff9fc';
-            ctx.strokeStyle = '#c8b6be';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.ellipse(bx, by, 14, 11.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-            // İfade (Sadece fare simgesinde)
-            ctx.strokeStyle = '#1f1620';
-            ctx.fillStyle = '#1f1620';
-            ctx.lineWidth = 2;
-            ctx.lineCap = 'round';
-            if (em === 'happy') {
-              ctx.beginPath(); ctx.arc(bx - 5, by - 2, 2.6, Math.PI, 0); ctx.stroke();
-              ctx.beginPath(); ctx.arc(bx + 5, by - 2, 2.6, Math.PI, 0); ctx.stroke();
-              ctx.beginPath(); ctx.arc(bx, by + 2.5, 4.6, 0.2, Math.PI - 0.2); ctx.stroke();
-            } else if (em === 'sad') {
-              ctx.beginPath(); ctx.arc(bx - 5, by - 2.5, 2, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx + 5, by - 2.5, 2, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#38bdf8';
-              ctx.beginPath(); ctx.arc(bx + 6.5, by + 1.5, 2, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx, by + 9, 4.2, Math.PI + 0.3, -0.3); ctx.stroke();
-            } else if (em === 'angry') {
-              ctx.beginPath(); ctx.moveTo(bx - 8, by - 5.5); ctx.lineTo(bx - 2.8, by - 2.8); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(bx + 8, by - 5.5); ctx.lineTo(bx + 2.8, by - 2.8); ctx.stroke();
-              ctx.beginPath(); ctx.arc(bx - 5, by - 1, 1.8, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx + 5, by - 1, 1.8, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx, by + 9, 4, Math.PI + 0.3, -0.3); ctx.stroke();
-            } else if (em === 'cool') {
-              ctx.fillStyle = '#111827';
-              ctx.fillRect(bx - 10, by - 5, 8.2, 5);
-              ctx.fillRect(bx + 1.8, by - 5, 8.2, 5);
-              ctx.fillRect(bx - 1.8, by - 3.6, 3.6, 1.8);
-              ctx.beginPath(); ctx.arc(bx, by + 3, 4.2, 0.25, Math.PI - 0.25); ctx.stroke();
-            } else if (em === 'surprised') {
-              ctx.beginPath(); ctx.arc(bx - 5, by - 2.5, 2.3, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx + 5, by - 2.5, 2.3, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bx, by + 5.5, 3.2, 0, Math.PI * 2); ctx.stroke();
-            } else if (em === 'love') {
-              ctx.fillStyle = '#ff4d6d';
-              ctx.font = 'bold 10px sans-serif';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('❤', bx - 5.2, by - 1.5);
-              ctx.fillText('❤', bx + 5.2, by - 1.5);
-              ctx.textBaseline = 'alphabetic';
-              ctx.beginPath(); ctx.arc(bx, by + 3, 4.2, 0.2, Math.PI - 0.2); ctx.stroke();
-            }
-            ctx.restore();
+            drawMouseEmoji(ctx, state.activeEmoji, 2.0 - state.emojiTimer, 0, -110 * charScale);
           }
           ctx.restore();
         }
@@ -5424,6 +5510,10 @@
         updateHUD();
       };
       window.startVsMatchAuto = function () {
+        if (window._vsReturnTimer) {
+          window.clearTimeout(window._vsReturnTimer);
+          window._vsReturnTimer = null;
+        }
         if (dom.vsModal) dom.vsModal.classList.add('hidden');
         startGame(state.selectedChar);
       };
@@ -5436,14 +5526,21 @@
         joinedAt: 0,
         maxPlayers: 4,
         players: {},
+        opponents: {},
+        _opEffects: {},
         channel: null,
         opponent: null,
+        waitingInLobby: false,
+        matchInProgress: false,
         syncTimer: 0,
         lastPayload: null,
         onCloudSettingsUpdate: null,
         onCloudChatSend: null,
         onCloudMatchStart: null,
+        onCloudStateImmediate: null,
+        onCloudRoundEnd: null,
         lastMatchStartId: '',
+        lastRoundEndId: '',
         mapSeed: 0,
         chatMessages: [],
         lastCloudChatId: '',
@@ -5487,6 +5584,202 @@
             chip.textContent = (isHost ? '👑 ' : '🐭 ') + (p.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
             dom.vsPlayersList.appendChild(chip);
           });
+        },
+        updateLobbyState: function () {
+          if (!this.active || !this.roomCode) {
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
+            return;
+          }
+          const count = this.getPlayerCount();
+          if (this.waitingInLobby) {
+            this.setStatus('⏳ Yarışma devam ediyor lütfen bekleyin!');
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
+            return;
+          }
+          if (this.role === 'host') {
+            this.setStatus('🏠 Oda: ' + this.roomCode + ' (' + count + '/' + this.maxPlayers + ') — ' + (count > 1 ? 'Oyuncular hazır!' : 'Katılım bekleniyor...'));
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.toggle('hidden', count < 2);
+          } else {
+            this.setStatus('⏳ Kurucudan yanıt bekleniyor... (Oda: ' + this.roomCode + ' · ' + count + '/' + this.maxPlayers + ')');
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
+          }
+        },
+        onRoundFinished: function () {
+          if (!this.active || !this.roomCode) return;
+          const wasWaiting = this.waitingInLobby;
+          this.waitingInLobby = false;
+          this.matchInProgress = false;
+          this.updateLobbyState();
+          if (wasWaiting) {
+            showToast('🏁 Yarışma bitti! Yeni tur başlatılabilir.', '', 2800);
+          }
+        },
+        resetOpponentEffects: function () {
+          this.opponents = {};
+          this._opEffects = {};
+          this.opponent = null;
+        },
+        getAllOpponents: function () {
+          const list = [];
+          const keys = Object.keys(this.opponents || {});
+          const now = Date.now();
+          for (let i = 0; i < keys.length; i++) {
+            const op = this.opponents[keys[i]];
+            if (!op || op.id === this.playerId) continue;
+            if (this.lastMatchStartId && op.matchId && op.matchId !== this.lastMatchStartId) continue;
+            if (op.updatedAt && (now - op.updatedAt) > 8000) continue;
+            list.push(op);
+          }
+          return list;
+        },
+        getAliveOpponents: function () {
+          return this.getAllOpponents().filter((op) => !!op.alive);
+        },
+        getSmoothOpState: function (op) {
+          const id = op.id || 'op';
+          const targetX = Number(op.worldX) || 0;
+          const targetH = Number(op.h) || 0;
+          const targetAng = Number(op.angle) || 0;
+          let eff = this._opEffects[id];
+          if (!eff) {
+            eff = { x: targetX, h: targetH, ang: targetAng, lastAlive: true, lastDeadAt: 0, emoji: null, emojiTimer: 0, lastEmojiAt: 0 };
+            this._opEffects[id] = eff;
+          } else if (eff.x === undefined || Math.abs(targetX - eff.x) > 350) {
+            eff.x = targetX;
+            eff.h = targetH;
+            eff.ang = targetAng;
+          } else {
+            eff.x += (targetX - eff.x) * 0.22;
+            eff.h += (targetH - eff.h) * 0.22;
+            eff.ang += (targetAng - eff.ang) * 0.22;
+          }
+          return eff;
+        },
+        buildStatePayload: function (isAlive) {
+          const titleInfo = getCurrentTitleInfo(state.selectedChar);
+          return {
+            id: this.playerId,
+            matchId: this.lastMatchStartId || '',
+            name: getCharDisplayName(state.selectedChar),
+            titleDisplay: titleInfo.display,
+            titleTier: titleInfo.tier,
+            charId: state.selectedChar,
+            cosmetics: {
+              fur: SaveManager.getSourisFur(),
+              hat: SaveManager.getSourisHat(),
+              lens: SaveManager.getSourisLens(),
+              face: SaveManager.getSourisFace(),
+              scarf: SaveManager.getSourisScarf()
+            },
+            worldX: Math.round(state.player.worldX),
+            h: Math.round(state.player.h),
+            angle: Number((state.player.angle || 0).toFixed(3)),
+            score: Math.floor(state.score),
+            alive: !!isAlive,
+            emoji: (isAlive && state.emojiTimer > 0) ? state.activeEmoji : null,
+            emojiAt: state.emojiAt || 0,
+            deadAt: isAlive ? 0 : (state.deadAt || Date.now()),
+            updatedAt: Date.now()
+          };
+        },
+        sendImmediateState: function (isAlive) {
+          if (!this.active || !this.roomCode) return;
+          const payload = this.buildStatePayload(isAlive);
+          this.lastPayload = payload;
+          if (this.channel) {
+            try {
+              this.channel.postMessage({ type: 'state', senderId: this.playerId, role: this.role, payload: payload });
+            } catch (e) {}
+          }
+          if (typeof this.onCloudStateImmediate === 'function') {
+            this.onCloudStateImmediate(payload);
+          }
+        },
+        broadcastRoundEnd: function () {
+          if (!this.active || !this.roomCode) return;
+          const roundEndId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          this.lastRoundEndId = roundEndId;
+          if (this.channel) {
+            try {
+              this.channel.postMessage({ type: 'roundEnd', senderId: this.playerId, roundEndId: roundEndId });
+            } catch (e) {}
+          }
+          if (typeof this.onCloudRoundEnd === 'function') {
+            this.onCloudRoundEnd(roundEndId);
+          }
+        },
+        handleOpponentState: function (payload) {
+          if (!payload || typeof payload !== 'object') return;
+          const id = payload.id || 'op';
+          if (id === this.playerId) return;
+          if (this.lastMatchStartId && payload.matchId && payload.matchId !== this.lastMatchStartId) return;
+
+          this.opponents[id] = payload;
+          let eff = this._opEffects[id];
+          if (!eff) {
+            eff = {
+              x: Number(payload.worldX) || 0,
+              h: Number(payload.h) || 0,
+              ang: Number(payload.angle) || 0,
+              lastAlive: true,
+              lastDeadAt: 0,
+              emoji: null,
+              emojiTimer: 0,
+              lastEmojiAt: 0
+            };
+            this._opEffects[id] = eff;
+          }
+
+          // Rakip yeni bir emojiye bastıysa göster
+          if (payload.emoji && payload.emojiAt && payload.emojiAt !== eff.lastEmojiAt) {
+            eff.lastEmojiAt = payload.emojiAt;
+            eff.emoji = payload.emoji;
+            eff.emojiTimer = 2.0;
+          }
+
+          // Rakip öldüyse parçacık patlaması (ölüm efekti) oluştur
+          if (payload.alive === false) {
+            const deadStamp = Number(payload.deadAt) || 1;
+            if (eff.lastAlive || (deadStamp && deadStamp !== eff.lastDeadAt)) {
+              eff.lastAlive = false;
+              eff.lastDeadAt = deadStamp;
+              eff.emoji = null;
+              eff.emojiTimer = 0;
+              if (state.mode === 'playing' || state.mode === 'vs_ending') {
+                const deathX = eff.x !== undefined ? eff.x : (Number(payload.worldX) || 0);
+                const deathH = eff.h !== undefined ? eff.h : (Number(payload.h) || 0);
+                const opChar = CHAR_CONFIG[payload.charId] ? payload.charId : 'souris';
+                spawnDeathEffect(deathX, deathH, opChar);
+                spawnPopup(deathX, deathH + 58, '💀 ' + (payload.name || 'Rakip') + ' Elendi!', '#ff8fa3');
+              }
+            }
+          } else {
+            eff.lastAlive = true;
+          }
+
+          const aliveOps = this.getAliveOpponents();
+          this.opponent = aliveOps[0] || payload;
+          if (this.waitingInLobby && aliveOps.length === 0) {
+            this.onRoundFinished();
+          }
+        },
+        syncAllOpponentStates: function (statesObj) {
+          const validIds = {};
+          if (statesObj && typeof statesObj === 'object') {
+            Object.keys(statesObj).forEach((id) => {
+              if (id === this.playerId || !statesObj[id]) return;
+              validIds[id] = true;
+              this.handleOpponentState(statesObj[id]);
+            });
+          }
+          Object.keys(this.opponents || {}).forEach((id) => {
+            if (!validIds[id]) delete this.opponents[id];
+          });
+          const aliveOps = this.getAliveOpponents();
+          this.opponent = aliveOps[0] || this.getAllOpponents()[0] || null;
+          if (this.waitingInLobby && aliveOps.length === 0) {
+            this.onRoundFinished();
+          }
         },
         renderChat: function () {
           if (!dom.vsChatMessages) return;
@@ -5598,6 +5891,10 @@
           this.active = false;
           this.roomCode = '';
           this.opponent = null;
+          this.opponents = {};
+          this._opEffects = {};
+          this.waitingInLobby = false;
+          this.matchInProgress = false;
           this.players = {};
           this.syncSettingsUI();
           this.renderPlayersList();
@@ -5636,16 +5933,14 @@
                   this.renderPlayersList();
                   if (this.role === 'host') {
                     this.channel.postMessage({ type: 'roster', senderId: this.playerId, players: this.players, settings: this.settings });
-                    this.setStatus('✅ ' + otherName + ' odaya katıldı! (' + this.getPlayerCount() + '/' + this.maxPlayers + ') Oda: ' + this.roomCode);
                     showToast('🎮 ' + otherName + ' odaya katıldı! (' + this.getPlayerCount() + '/' + this.maxPlayers + ')', '', 2800);
-                    if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.remove('hidden');
-                  } else {
-                    this.setStatus('⏳ Kurucudan yanıt bekleniyor... (Oda: ' + this.roomCode + ')');
                   }
+                  this.updateLobbyState();
                 } else if (msg.type === 'roster' && msg.players) {
                   this.players = Object.assign({}, msg.players, this.players);
                   if (msg.settings && this.role === 'guest') this.settings = msg.settings;
                   this.renderPlayersList();
+                  this.updateLobbyState();
                 } else if (msg.type === 'roomFull' && msg.targetId === this.playerId) {
                   this.leaveRoom();
                   this.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
@@ -5658,10 +5953,13 @@
                   this.mapSeed = Number(msg.seed) || hashSeedString(msg.startId);
                   if (dom.vsModal) dom.vsModal.classList.add('hidden');
                   if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
+                } else if (msg.type === 'roundEnd' && msg.roundEndId && msg.roundEndId !== this.lastRoundEndId) {
+                  this.lastRoundEndId = msg.roundEndId;
+                  this.onRoundFinished();
                 } else if (msg.type === 'chat' && msg.chat) {
                   this.pushChatMessage(msg.chat.name, msg.chat.text, msg.chat.id);
                 } else if (msg.type === 'state' && msg.payload) {
-                  this.opponent = msg.payload;
+                  this.handleOpponentState(msg.payload);
                   if (msg.senderId) {
                     this.players[msg.senderId] = { id: msg.senderId, name: msg.payload.name || 'Rakip', role: msg.role || 'guest' };
                     this.renderPlayersList();
@@ -5679,7 +5977,7 @@
           this.role = 'host';
           this.openChannel(code);
           this.setStatus('🏠 Oda kuruldu! Kod: ' + code + ' (1/4) — Birinin katılması bekleniyor...');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.remove('hidden');
+          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
           this.broadcastSettings();
         },
         joinRoom: function (code) {
@@ -5697,24 +5995,7 @@
           this.syncTimer += dt;
           if (this.syncTimer < 0.08) return;
           this.syncTimer = 0;
-          const payload = {
-            id: this.playerId,
-            name: getCharDisplayName(state.selectedChar),
-            charId: state.selectedChar,
-            cosmetics: {
-              fur: SaveManager.getSourisFur(),
-              hat: SaveManager.getSourisHat(),
-              lens: SaveManager.getSourisLens(),
-              face: SaveManager.getSourisFace(),
-              scarf: SaveManager.getSourisScarf()
-            },
-            worldX: Math.round(state.player.worldX),
-            h: Math.round(state.player.h),
-            angle: Number((state.player.angle || 0).toFixed(3)),
-            score: Math.floor(state.score),
-            alive: state.mode === 'playing',
-            updatedAt: Date.now()
-          };
+          const payload = this.buildStatePayload(state.mode === 'playing');
           this.lastPayload = payload;
           if (this.channel) {
             try {
@@ -6395,6 +6676,19 @@
           state.emojiTimer = Math.max(0, state.emojiTimer - dt);
           if (state.emojiTimer === 0) state.activeEmoji = null;
         }
+        if (window.VsManager && window.VsManager._opEffects) {
+          const effKeys = Object.keys(window.VsManager._opEffects);
+          for (let i = 0; i < effKeys.length; i++) {
+            const eff = window.VsManager._opEffects[effKeys[i]];
+            if (eff && eff.emojiTimer > 0) {
+              eff.emojiTimer = Math.max(0, eff.emojiTimer - dt);
+              if (eff.emojiTimer === 0) eff.emoji = null;
+            }
+          }
+          if (window.VsManager.active && window.VsManager.waitingInLobby && window.VsManager.getAliveOpponents().length === 0) {
+            window.VsManager.onRoundFinished();
+          }
+        }
 
         if (state.mode === 'playing') {
           updatePlaying(dt);
@@ -6600,6 +6894,15 @@
         });
         bindSafe(dom.btnVsStartMatch, 'click', function () {
           if (window.VsManager.role !== 'host') return;
+          if (window.VsManager.waitingInLobby) {
+            showToast('⏳ Yarışma devam ediyor lütfen bekleyin!', '', 2200);
+            return;
+          }
+          if (window.VsManager.getPlayerCount() < 2) {
+            window.VsManager.setStatus('⚠️ Oyunu başlatmak için en az 1 kişinin daha odaya katılması gerekiyor!');
+            showToast('⚠️ En az 1 kişi katılmadan yarış başlatılamaz!', '', 2200);
+            return;
+          }
           window.VsManager.broadcastMatchStart();
           if (dom.vsModal) dom.vsModal.classList.add('hidden');
           startGame(state.selectedChar);
@@ -6697,6 +7000,10 @@
             if (emojiMap[e.code]) {
               state.activeEmoji = emojiMap[e.code];
               state.emojiTimer = 2.0;
+              state.emojiAt = Date.now();
+              if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
+                window.VsManager.sendImmediateState(true);
+              }
             }
           }
         });
@@ -7101,7 +7408,9 @@
             role: vm.role,
             joinedAt: Date.now()
           }).catch(() => {});
+          const myStateRef = ref(rtdb, roomPath + '/states/' + vm.playerId);
           try { onDisconnect(myPlayerRef).remove(); } catch (e) {}
+          try { onDisconnect(myStateRef).remove(); } catch (e) {}
 
           if (vm.role === 'host') {
             update(ref(rtdb, roomPath), {
@@ -7118,12 +7427,7 @@
             if (data.players && typeof data.players === 'object') {
               vm.players = data.players;
               vm.renderPlayersList();
-              const count = vm.getPlayerCount();
-              if (vm.role === 'host') {
-                vm.setStatus('🏠 Oda: ' + code + ' (' + count + '/' + vm.maxPlayers + ') — ' + (count > 1 ? 'Oyuncular hazır!' : 'Katılım bekleniyor...'));
-              } else {
-                vm.setStatus('⏳ Kurucudan yanıt bekleniyor... (Oda: ' + code + ' · ' + count + '/' + vm.maxPlayers + ')');
-              }
+              vm.updateLobbyState();
             }
 
             if (data.settings && vm.role === 'guest') {
@@ -7139,16 +7443,20 @@
               }
             }
 
+            if (data.roundEnd && data.roundEnd.roundEndId && data.roundEnd.roundEndId !== vm.lastRoundEndId) {
+              vm.lastRoundEndId = data.roundEnd.roundEndId;
+              vm.onRoundFinished();
+            }
+
             if (data.lastChat && data.lastChat.id && data.lastChat.id !== vm.lastCloudChatId) {
               vm.lastCloudChatId = data.lastChat.id;
               vm.pushChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
             }
 
             if (data.states && typeof data.states === 'object') {
-              const otherId = Object.keys(data.states).find((id) => id !== vm.playerId);
-              if (otherId && data.states[otherId]) {
-                vm.opponent = data.states[otherId];
-              }
+              vm.syncAllOpponentStates(data.states);
+            } else if (vm.waitingInLobby) {
+              vm.syncAllOpponentStates(null);
             }
           });
         }
@@ -7178,7 +7486,22 @@
         vm.onCloudMatchStart = function (startId, startAt, seed) {
           if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
           update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
+            states: null,
+            roundEnd: null,
             matchStart: { startId: startId, startAt: startAt, seed: seed }
+          }).catch(() => {});
+        };
+
+        vm.onCloudStateImmediate = function (payload) {
+          if (!vm.active || !vm.roomCode || !payload) return;
+          lastRtdbWriteAt = Date.now();
+          set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), payload).catch(() => {});
+        };
+
+        vm.onCloudRoundEnd = function (roundEndId) {
+          if (!vm.active || !vm.roomCode) return;
+          update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
+            roundEnd: { roundEndId: roundEndId, endedAt: Date.now() }
           }).catch(() => {});
         };
 
