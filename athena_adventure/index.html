@@ -1630,11 +1630,10 @@
         <div class="char-grid">
           <!-- Souris -->
           <div class="char-card theme-souris selected" id="cardSouris" role="button" tabindex="0">
-            <span class="char-badge badge-easy">Kolay</span>
             <canvas class="char-preview" id="previewSouris" width="112" height="86"></canvas>
             <div class="char-name" id="cardNameSouris">Misafir</div>
             <div class="char-title-tag" id="titleSouris">&lt;Minik Fare&gt;</div>
-            <div class="char-desc">Online &amp; rahat bir deneyim.</div>
+            <div class="char-desc">Bu senin karakterin!</div>
             <div class="char-best">🏆 Rekor: <span id="bestSouris">0</span></div>
             <button type="button" class="btn-title-picker" id="btnSourisShop" style="border-color:rgba(255,224,102,0.7);background:linear-gradient(135deg,rgba(255,224,102,0.18),rgba(255,193,7,0.14));color:#ffe066;">🧀 Market</button>
           </div>
@@ -1783,8 +1782,9 @@
         <div id="vsSettingsPanel" class="hidden" style="text-align:left;background:rgba(0,0,0,0.28);border:1.5px solid rgba(125,211,252,0.35);border-radius:14px;padding:12px;margin:0 0 14px;">
           <div style="font-size:0.78rem;font-weight:900;color:#7dd3fc;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em;">⚙️ Oda Ayarları (Oda Kurucu)</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:0.82rem;font-weight:800;">
-            <span>Sabit Hız:</span>
-            <div style="display:flex;gap:5px;">
+            <span>Hız:</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="btn-ghost vs-speed-btn" data-speed="classic" style="padding:4px 9px;font-size:0.75rem;">Klasik</button>
               <button type="button" class="btn-ghost vs-speed-btn" data-speed="25" style="padding:4px 9px;font-size:0.75rem;">25</button>
               <button type="button" class="btn-ghost vs-speed-btn" data-speed="35" style="padding:4px 9px;font-size:0.75rem;">35</button>
               <button type="button" class="btn-ghost vs-speed-btn" data-speed="45" style="padding:4px 9px;font-size:0.75rem;">45</button>
@@ -3309,10 +3309,14 @@
         }
         state.selectedChar = charId;
         const cfg = CHAR_CONFIG[charId];
+        const vsActive = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode && window.VsManager.settings);
+        const vsClassicSpeed = vsActive && window.VsManager.settings.speed === 'classic';
         state.mode = 'playing';
         state.score = 0;
         state.cheesesCollected = 0;
-        state.currentSpeed = cfg.baseSpeed;
+        state.currentSpeed = vsClassicSpeed
+          ? ATHENA_START_SPEED
+          : (vsActive ? Math.round((Number(window.VsManager.settings.speed) || 25) / SPEED_HUD_FACTOR) : cfg.baseSpeed);
         state.cameraX = 0;
         state.cameraY = 0;
         state.nextSpawnX = 540;
@@ -3674,8 +3678,9 @@
         const cfg = CHAR_CONFIG[state.selectedChar];
         const p = state.player;
         const vsActive = !!(window.VsManager && window.VsManager.active && window.VsManager.settings);
+        const vsClassicSpeed = vsActive && window.VsManager.settings.speed === 'classic';
         const canBrake = vsActive ? !!window.VsManager.settings.brake : cfg.hasBrake;
-        const vsTargetSpeed = vsActive ? Math.round(window.VsManager.settings.speed / SPEED_HUD_FACTOR) : 0;
+        const vsTargetSpeed = (vsActive && !vsClassicSpeed) ? Math.round((Number(window.VsManager.settings.speed) || 25) / SPEED_HUD_FACTOR) : 0;
 
         if (state.hintTimer > 0) state.hintTimer = Math.max(0, state.hintTimer - dt);
         if (state.invincibleTimer > 0) state.invincibleTimer = Math.max(0, state.invincibleTimer - dt);
@@ -3698,7 +3703,16 @@
         }
 
         if (vsActive) {
-          if (state.braking && canBrake) {
+          if (vsClassicSpeed) {
+            const athenaCfg = CHAR_CONFIG.athena;
+            if (state.braking && canBrake) {
+              const minBrakeSpeed = Math.max(115, athenaCfg.baseSpeed * 0.52);
+              state.currentSpeed = Math.max(minBrakeSpeed, state.currentSpeed - 340 * dt);
+            } else {
+              state.currentSpeed = Math.min(athenaCfg.maxSpeed, state.currentSpeed + athenaCfg.speedRamp * dt);
+            }
+            state.currentSpeed = clamp(state.currentSpeed, ATHENA_START_SPEED, ATHENA_MAX_SPEED);
+          } else if (state.braking && canBrake) {
             const minBrakeSpeed = Math.max(115, vsTargetSpeed * 0.52);
             state.currentSpeed = Math.max(minBrakeSpeed, state.currentSpeed - 340 * dt);
           } else {
@@ -3778,7 +3792,8 @@
             spawnPopup(p.worldX, p.h + 52, '+Kavis Hızı!', '#74c0fc');
           } else {
             p.h = rampHeightAt(r, p.worldX);
-            state.currentSpeed = Math.min(cfg.maxSpeed, state.currentSpeed + 20 * dt);
+            const rampMaxSpeed = vsClassicSpeed ? ATHENA_MAX_SPEED : cfg.maxSpeed;
+            state.currentSpeed = Math.min(rampMaxSpeed, state.currentSpeed + 20 * dt);
             if (state.selectedChar === 'black_maliketh') state.currentSpeed = Math.min(MALIKETH_MAX_SPEED, state.currentSpeed);
           }
         }
@@ -3857,10 +3872,14 @@
             spawnSparkBurst(ch.wx, ch.h, 8, '#ffd43b');
             spawnPopup(ch.wx, ch.h + 26, '+250 🧀', '#ffe066');
 
-            if (state.selectedChar === 'souris') {
+            // Market peyniri yalnızca aktif bir Online VS odasında oynarken birikir
+            const isOnlineVs = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode);
+            if (isOnlineVs) {
               SaveManager.data.sourisTotalCheese = (SaveManager.data.sourisTotalCheese || 0) + 1;
               SaveManager.save();
-            } else if (state.selectedChar === 'athena') {
+            }
+
+            if (state.selectedChar === 'athena') {
               SaveManager.data.athenaTotalCheese++;
               const tc = SaveManager.data.athenaTotalCheese;
               for (let ti = ATHENA_TITLES.length - 1; ti >= 0; ti--) {
@@ -5450,7 +5469,8 @@
         const speedKmh = Math.round(state.currentSpeed * SPEED_HUD_FACTOR);
         if (dom.hudSpeed) dom.hudSpeed.textContent = String(speedKmh);
         if (dom.hudSpeedFill) {
-          const maxKmh = Math.max(25, Math.round(cfg.maxSpeed * SPEED_HUD_FACTOR));
+          const vsClassicHud = !!(window.VsManager && window.VsManager.active && window.VsManager.settings && window.VsManager.settings.speed === 'classic');
+          const maxKmh = vsClassicHud ? 50 : Math.max(25, Math.round(cfg.maxSpeed * SPEED_HUD_FACTOR));
           dom.hudSpeedFill.style.width = clamp((speedKmh / maxKmh) * 100, 12, 100) + '%';
         }
 
@@ -5844,7 +5864,8 @@
           const showPanel = !!(this.roomCode && this.role === 'host');
           panel.classList.toggle('hidden', !showPanel);
           panel.querySelectorAll('.vs-speed-btn').forEach((btn) => {
-            const sp = Number(btn.getAttribute('data-speed'));
+            const rawSp = btn.getAttribute('data-speed');
+            const sp = rawSp === 'classic' ? 'classic' : Number(rawSp);
             btn.style.borderColor = sp === this.settings.speed ? '#7dd3fc' : 'rgba(255,255,255,0.25)';
             btn.style.background = sp === this.settings.speed ? 'rgba(125,211,252,0.28)' : 'rgba(255,255,255,0.1)';
           });
@@ -6914,7 +6935,8 @@
         if (dom.vsSettingsPanel) {
           dom.vsSettingsPanel.querySelectorAll('.vs-speed-btn').forEach(function (btn) {
             bindSafe(btn, 'click', function () {
-              window.VsManager.settings.speed = Number(btn.getAttribute('data-speed')) || 25;
+              const rawSp = btn.getAttribute('data-speed');
+              window.VsManager.settings.speed = rawSp === 'classic' ? 'classic' : (Number(rawSp) || 25);
               window.VsManager.syncSettingsUI();
               window.VsManager.broadcastSettings();
             });
