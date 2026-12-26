@@ -4815,12 +4815,24 @@
           try {
             if (window.VsManager && window.VsManager.active && window.VsManager.opponent) {
               const op = window.VsManager.opponent;
-              const opWorldX = Number(op.worldX) || 0;
-              const opH = Number(op.h) || 0;
+              const targetX = Number(op.worldX) || 0;
+              const targetH = Number(op.h) || 0;
+              const targetAng = Number(op.angle) || 0;
+              if (window.VsManager._opSmoothX === undefined || Math.abs(targetX - window.VsManager._opSmoothX) > 350) {
+                window.VsManager._opSmoothX = targetX;
+                window.VsManager._opSmoothH = targetH;
+                window.VsManager._opSmoothAng = targetAng;
+              } else {
+                window.VsManager._opSmoothX += (targetX - window.VsManager._opSmoothX) * 0.22;
+                window.VsManager._opSmoothH += (targetH - window.VsManager._opSmoothH) * 0.22;
+                window.VsManager._opSmoothAng += (targetAng - window.VsManager._opSmoothAng) * 0.22;
+              }
+              const opWorldX = window.VsManager._opSmoothX;
+              const opH = window.VsManager._opSmoothH;
               const opChar = CHAR_CONFIG[op.charId] ? op.charId : 'souris';
               ctx.save();
               ctx.globalAlpha = op.alive ? 0.55 : 0.25;
-              drawMouseCharacter(ctx, opChar, opWorldX - state.cameraX, groundY(opWorldX) - opH - state.cameraY, 1.0, 0, Number(op.angle) || 0, false);
+              drawMouseCharacter(ctx, opChar, opWorldX - state.cameraX, groundY(opWorldX) - opH - state.cameraY, 1.0, 0, window.VsManager._opSmoothAng, false);
               ctx.restore();
             }
           } catch (e) {}
@@ -6851,7 +6863,7 @@
           origTick(dt);
           if (!vm.active || !vm.roomCode || !vm.lastPayload) return;
           const now = Date.now();
-          if (now - lastRtdbWriteAt < 180) return;
+          if (now - lastRtdbWriteAt < 70) return;
           lastRtdbWriteAt = now;
           set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), vm.lastPayload).catch(() => {});
         };
