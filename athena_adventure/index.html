@@ -1578,7 +1578,7 @@
           </svg>
         </div>
         <h1 class="intro-title">Athena Adventure</h1>
-        <p class="intro-subtitle">Sürüm: 1.5 <span class="heart-beat">❤️</span></p>
+        <p class="intro-subtitle">Sürüm: 2.0 <span class="heart-beat">❤️</span></p>
         <div class="intro-actions">
           <button type="button" class="btn-primary" id="btnIntroStart">Başla ✨</button>
           <button type="button" class="btn-about" id="btnAbout">Hakkında</button>
@@ -2061,6 +2061,30 @@
         el.addEventListener(ev, function (e) {
           try { fn(e); } catch (err) {}
         }, opts);
+      }
+
+      function hashSeedString(str) {
+        let h = 2166136261 >>> 0;
+        const s = String(str || 'athena');
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0) || 1337;
+      }
+
+      function createSeededRng(seed) {
+        let a = (Number(seed) >>> 0) || 1337;
+        return function () {
+          a = (a + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function mapRand() {
+        return typeof state.mapRng === 'function' ? state.mapRng() : Math.random();
       }
 
       /* =====================================================================
@@ -2878,6 +2902,7 @@
         mode: 'intro',
         selectedChar: 'souris',
         testMode: false,
+        mapRng: null,
         score: 0,
         cheesesCollected: 0,
         currentSpeed: 250,
@@ -3170,15 +3195,18 @@
 
       function generateAhead() {
         const cfg = CHAR_CONFIG[state.selectedChar];
+        const vsActive = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode);
         const horizon = state.cameraX + viewW + 720;
         while (state.nextSpawnX < horizon) {
           const x = state.nextSpawnX;
-          const vsHard = window.VsManager && window.VsManager.active && window.VsManager.settings && window.VsManager.settings.obstacleFreq === 'hard';
-          const isMaliketh = state.selectedChar === 'black_maliketh' || vsHard;
+          const vsHard = vsActive && window.VsManager.settings && window.VsManager.settings.obstacleFreq === 'hard';
+          const isMaliketh = vsActive ? vsHard : (state.selectedChar === 'black_maliketh');
           // Black_Maliketh veya VS Zor modunda dengeli ve kademeli zorluk artışı (en fazla 0.55)
-          const rawDiff = clamp((state.currentSpeed - cfg.baseSpeed) / Math.max(1, cfg.maxSpeed - cfg.baseSpeed), 0, 1);
-          const diff = vsHard ? 0.65 : (isMaliketh ? rawDiff * 0.55 : rawDiff);
-          const roll = Math.random();
+          const rawDiff = vsActive
+            ? (vsHard ? 0.65 : 0.15)
+            : clamp((state.currentSpeed - cfg.baseSpeed) / Math.max(1, cfg.maxSpeed - cfg.baseSpeed), 0, 1);
+          const diff = vsActive ? rawDiff : (isMaliketh ? rawDiff * 0.55 : rawDiff);
+          const roll = mapRand();
           let stepDist = 0;
           let groundCheeseMinX = 0;
 
@@ -3192,23 +3220,27 @@
             const cw = 58, ch = 46;
             state.obstacles.push({ kind: 'crate', x: x, w: cw, height: ch, landed: false });
             spawnObstacleCheeseArc(x, ch + 18);
-            stepDist = (state.selectedChar === 'souris' ? 430 : (isMaliketh ? 355 : 340)) - diff * 65 + Math.random() * 75;
+            const baseStep = vsActive ? (vsHard ? 355 : 410) : (state.selectedChar === 'souris' ? 430 : (isMaliketh ? 355 : 340));
+            stepDist = baseStep - diff * 65 + mapRand() * 75;
             groundCheeseMinX = x + 115;
           } else if (roll < 0.68) {
-            const oh = state.selectedChar === 'souris' ? 46 : 54;
+            const oh = vsActive ? 48 : (state.selectedChar === 'souris' ? 46 : 54);
             state.obstacles.push({ kind: 'snowman', x: x, w: 42, height: oh });
             spawnObstacleCheeseArc(x, oh + 24);
-            stepDist = (state.selectedChar === 'souris' ? 440 : (isMaliketh ? 360 : 345)) - diff * 65 + Math.random() * 75;
+            const baseStep = vsActive ? (vsHard ? 360 : 420) : (state.selectedChar === 'souris' ? 440 : (isMaliketh ? 360 : 345));
+            stepDist = baseStep - diff * 65 + mapRand() * 75;
             groundCheeseMinX = x + 115;
           } else if (roll < 0.84) {
             state.obstacles.push({ kind: 'barricade', x: x, w: 62, height: 42 });
             spawnObstacleCheeseArc(x, 60);
-            stepDist = (state.selectedChar === 'souris' ? 440 : (isMaliketh ? 355 : 340)) - diff * 60 + Math.random() * 70;
+            const baseStep = vsActive ? (vsHard ? 355 : 415) : (state.selectedChar === 'souris' ? 440 : (isMaliketh ? 355 : 340));
+            stepDist = baseStep - diff * 60 + mapRand() * 70;
             groundCheeseMinX = x + 120;
           } else {
             state.obstacles.push({ kind: 'snowball', x: x, w: 46, height: 46, vx: (isMaliketh ? -105 : -85) - diff * 75, rot: 0 });
             spawnObstacleCheeseArc(x - 40, 62);
-            stepDist = (state.selectedChar === 'souris' ? 450 : (isMaliketh ? 375 : 360)) - diff * 60 + Math.random() * 80;
+            const baseStep = vsActive ? (vsHard ? 375 : 430) : (state.selectedChar === 'souris' ? 450 : (isMaliketh ? 375 : 360));
+            stepDist = baseStep - diff * 60 + mapRand() * 80;
             groundCheeseMinX = x + 110;
           }
 
@@ -3216,7 +3248,7 @@
 
           // Düz zeminde en fazla 1 peynir (güvenli boşluklarda)
           const groundCheeseMaxX = state.nextSpawnX - 115;
-          if (groundCheeseMaxX - groundCheeseMinX >= 40 && Math.random() < 0.65) {
+          if (groundCheeseMaxX - groundCheeseMinX >= 40 && mapRand() < 0.65) {
             const gx = groundCheeseMinX + (groundCheeseMaxX - groundCheeseMinX) * 0.5;
             state.cheeses.push({
               wx: gx,
@@ -3321,6 +3353,12 @@
           squashX: 1,
           squashY: 1
         };
+        if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
+          const sharedSeed = Number(window.VsManager.mapSeed) || hashSeedString(window.VsManager.lastMatchStartId || window.VsManager.roomCode);
+          state.mapRng = createSeededRng(sharedSeed);
+        } else {
+          state.mapRng = null;
+        }
         generateAhead();
         syncOverlays();
         updateHUD();
@@ -3795,8 +3833,10 @@
         for (let i = state.obstacles.length - 1; i >= 0; i--) {
           const o = state.obstacles[i];
           if (o.kind === 'snowball') {
-            o.x += o.vx * dt;
-            o.rot -= 4.5 * dt;
+            if (!vsActive || (o.x - p.worldX < 920)) {
+              o.x += o.vx * dt;
+              o.rot -= 4.5 * dt;
+            }
           }
           // Buz Üçgeni aktifken etraftaki tüm engelleri kırıp geçer
           if (state.iceTriangleTimer > 0 && Math.abs(p.worldX - o.x) < 105 && p.h < o.height + 70) {
@@ -3874,23 +3914,24 @@
       /* =====================================================================
          13. ZENGİN DETAYLI KARAKTER ÇİZİMİ
          ===================================================================== */
-      function drawMouseCharacter(c, charId, x, y, scale, flipAng, tiltAng, isPreview) {
+      function drawMouseCharacter(c, charId, x, y, scale, flipAng, tiltAng, isPreview, customCosmetics) {
+        const isRemote = !!customCosmetics;
         const cuteAthena = charId === 'athena' && isAthenaCuteForm();
         const ladyAthena = charId === 'athena' && isAthenaLadyForm();
         const eternalAthena = charId === 'athena' && isAthenaEternalForm();
         const t = state.time;
-        const bob = isPreview ? Math.sin(t * 3.5) * 1.6 : (state.player.mode === 'ground' ? Math.sin(t * 16) * 1.4 : 0);
+        const bob = isPreview ? Math.sin(t * 3.5) * 1.6 : ((!isRemote && state.player.mode === 'ground') ? Math.sin(t * 16) * 1.4 : (isRemote ? Math.sin(t * 16) * 1.2 : 0));
         const legSwing = isPreview ? 0 : Math.sin(t * 18) * 4;
-        const sx = isPreview ? scale : scale * state.player.squashX;
-        const sy = isPreview ? scale : scale * state.player.squashY;
+        const sx = (isPreview || isRemote) ? scale : scale * state.player.squashX;
+        const sy = (isPreview || isRemote) ? scale : scale * state.player.squashY;
 
         c.save();
         c.translate(x, y);
         c.scale(sx, sy);
         c.rotate(tiltAng + flipAng);
 
-        const isGhostActive = !isPreview && charId === 'black_maliketh' && state.ghostTimer > 0;
-        const isInvincibleBlink = !isPreview && state.invincibleTimer > 0;
+        const isGhostActive = !isPreview && !isRemote && charId === 'black_maliketh' && state.ghostTimer > 0;
+        const isInvincibleBlink = !isPreview && !isRemote && state.invincibleTimer > 0;
         if (isGhostActive) {
           c.globalAlpha = 0.42 + Math.sin(t * 14) * 0.12;
           c.shadowColor = '#7dd3fc';
@@ -3943,7 +3984,7 @@
         c.beginPath(); c.ellipse(7 - legSwing, -7, 4.5, 3.2, 0, 0, Math.PI * 2); c.fill();
 
         const tailWave = Math.sin(t * 7) * 5;
-        const sFur = charId === 'souris' ? SaveManager.getSourisFur() : 'brown';
+        const sFur = charId === 'souris' ? ((customCosmetics && customCosmetics.fur) || SaveManager.getSourisFur()) : 'brown';
         const isWhiteSouris = charId === 'souris' && sFur === 'white';
         const isBlackSouris = charId === 'souris' && sFur === 'black';
         c.strokeStyle = charId === 'black_maliketh' || isBlackSouris ? '#1d1221' : (eternalAthena ? '#ff66c4' : (charId === 'athena' || isWhiteSouris ? '#e8d8e0' : '#b57b5b'));
@@ -4022,7 +4063,7 @@
           c.stroke();
           c.setLineDash([]);
         } else if (charId === 'souris') {
-          const sScarf = SaveManager.getSourisScarf();
+          const sScarf = (customCosmetics && customCosmetics.scarf) ? customCosmetics.scarf : SaveManager.getSourisScarf();
           const stripedScarfColors = {
             red_striped: '#e03131',
             blue_striped: '#228be6',
@@ -4146,7 +4187,7 @@
         }
 
         // Souris yüz maskesi (Ghostface / Michael Myers) veya normal yüz
-        const sFace = charId === 'souris' ? SaveManager.getSourisFace() : 'none';
+        const sFace = charId === 'souris' ? ((customCosmetics && customCosmetics.face) || SaveManager.getSourisFace()) : 'none';
         if (charId === 'souris' && sFace === 'scream') {
           // Ghostface maskesi
           c.save();
@@ -4231,7 +4272,7 @@
           // Göz & Lens
           let eyeCol = charId === 'black_maliketh' ? '#ff4d6d' : '#1f1620';
           if (charId === 'souris') {
-            const sLens = SaveManager.getSourisLens();
+            const sLens = (customCosmetics && customCosmetics.lens) ? customCosmetics.lens : SaveManager.getSourisLens();
             if (sLens === 'blue') eyeCol = '#228be6';
             else if (sLens === 'green') eyeCol = '#40c057';
             else if (sLens === 'red') eyeCol = '#e03131';
@@ -4256,7 +4297,7 @@
 
         // Souris Şapka (Noel Şapkası / Fes)
         if (charId === 'souris') {
-          const sHat = SaveManager.getSourisHat();
+          const sHat = (customCosmetics && customCosmetics.hat) ? customCosmetics.hat : SaveManager.getSourisHat();
           if (sHat === 'santa') {
             c.save();
             c.translate(headX - 1, headY - 10);
@@ -4830,9 +4871,12 @@
               const opWorldX = window.VsManager._opSmoothX;
               const opH = window.VsManager._opSmoothH;
               const opChar = CHAR_CONFIG[op.charId] ? op.charId : 'souris';
+              const opCosmetics = (op.cosmetics && typeof op.cosmetics === 'object')
+                ? op.cosmetics
+                : { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none' };
               ctx.save();
               ctx.globalAlpha = op.alive ? 0.55 : 0.25;
-              drawMouseCharacter(ctx, opChar, opWorldX - state.cameraX, groundY(opWorldX) - opH - state.cameraY, 1.0, 0, window.VsManager._opSmoothAng, false);
+              drawMouseCharacter(ctx, opChar, opWorldX - state.cameraX, groundY(opWorldX) - opH - state.cameraY, 1.0, 0, window.VsManager._opSmoothAng, false, opCosmetics);
               ctx.restore();
             }
           } catch (e) {}
@@ -5400,6 +5444,7 @@
         onCloudChatSend: null,
         onCloudMatchStart: null,
         lastMatchStartId: '',
+        mapSeed: 0,
         chatMessages: [],
         lastCloudChatId: '',
         settings: {
@@ -5533,14 +5578,16 @@
         broadcastMatchStart: function () {
           const startId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
           const startAt = Date.now();
+          const seed = Math.floor(1 + Math.random() * 2147483646);
           this.lastMatchStartId = startId;
+          this.mapSeed = seed;
           if (this.channel) {
             try {
-              this.channel.postMessage({ type: 'matchStart', role: this.role, startId: startId, startAt: startAt });
+              this.channel.postMessage({ type: 'matchStart', role: this.role, startId: startId, startAt: startAt, seed: seed });
             } catch (e) {}
           }
           if (typeof this.onCloudMatchStart === 'function') {
-            this.onCloudMatchStart(startId, startAt);
+            this.onCloudMatchStart(startId, startAt, seed);
           }
         },
         leaveRoom: function () {
@@ -5608,6 +5655,7 @@
                   this.syncSettingsUI();
                 } else if (msg.type === 'matchStart' && this.role === 'guest' && msg.startId && msg.startId !== this.lastMatchStartId) {
                   this.lastMatchStartId = msg.startId;
+                  this.mapSeed = Number(msg.seed) || hashSeedString(msg.startId);
                   if (dom.vsModal) dom.vsModal.classList.add('hidden');
                   if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
                 } else if (msg.type === 'chat' && msg.chat) {
@@ -5653,6 +5701,13 @@
             id: this.playerId,
             name: getCharDisplayName(state.selectedChar),
             charId: state.selectedChar,
+            cosmetics: {
+              fur: SaveManager.getSourisFur(),
+              hat: SaveManager.getSourisHat(),
+              lens: SaveManager.getSourisLens(),
+              face: SaveManager.getSourisFace(),
+              scarf: SaveManager.getSourisScarf()
+            },
             worldX: Math.round(state.player.worldX),
             h: Math.round(state.player.h),
             angle: Number((state.player.angle || 0).toFixed(3)),
@@ -5717,7 +5772,279 @@
         const sctx = dom.shopPreviewCanvas.getContext('2d');
         if (!sctx) return;
         sctx.clearRect(0, 0, dom.shopPreviewCanvas.width, dom.shopPreviewCanvas.height);
-        drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, dom.shopPreviewCanvas.height * 0.82, 1.15, 0, 0, true);
+        // Market önizlemesindeki fare için canlı zıplama ve kayak salınımı animasyonu
+        const py = dom.shopPreviewCanvas.height * 0.84 - Math.abs(Math.sin(state.time * 4.0)) * 7;
+        const tilt = Math.sin(state.time * 4.0) * 0.06;
+        drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, py, 1.15, 0, tilt, true);
+      }
+
+      function drawShopItemThumb(thumbCanvas, cat, item) {
+        const c = thumbCanvas.getContext('2d');
+        if (!c) return;
+        const w = thumbCanvas.width;
+        const h = thumbCanvas.height;
+        c.clearRect(0, 0, w, h);
+
+        // "Yok" (none) seçenekleri için sade çizim
+        if (item.id === 'none' && cat !== 'lenses' && cat !== 'faces') {
+          c.save();
+          c.translate(w * 0.5, h * 0.5);
+          c.strokeStyle = 'rgba(207, 224, 245, 0.55)';
+          c.lineWidth = 3;
+          c.beginPath(); c.arc(0, 0, 15, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.moveTo(-10, -10); c.lineTo(10, 10); c.stroke();
+          c.restore();
+          return;
+        }
+
+        // Kürkler: Farenin ilgili kürklü gerçek önizlemesi
+        if (cat === 'furs') {
+          const prevFur = SaveManager.data.sourisFur;
+          const prevHat = SaveManager.data.sourisHat;
+          const prevLens = SaveManager.data.sourisLens;
+          const prevFace = SaveManager.data.sourisFace;
+          const prevScarf = SaveManager.data.sourisScarf;
+          SaveManager.data.sourisFur = item.id;
+          SaveManager.data.sourisHat = 'none';
+          SaveManager.data.sourisLens = 'none';
+          SaveManager.data.sourisFace = 'none';
+          SaveManager.data.sourisScarf = 'none';
+          drawMouseCharacter(c, 'souris', w * 0.52, h * 0.84, 0.88, 0, 0, true);
+          SaveManager.data.sourisFur = prevFur;
+          SaveManager.data.sourisHat = prevHat;
+          SaveManager.data.sourisLens = prevLens;
+          SaveManager.data.sourisFace = prevFace;
+          SaveManager.data.sourisScarf = prevScarf;
+          return;
+        }
+
+        // Şapkalar: Her şapkanın kendi oyun içi çizimi
+        if (cat === 'hats') {
+          c.save();
+          c.translate(w * 0.5, h * 0.62);
+          c.scale(1.85, 1.85);
+          if (item.id === 'santa') {
+            c.fillStyle = '#e03131';
+            c.strokeStyle = '#7a1010';
+            c.lineWidth = 1.2;
+            c.beginPath();
+            c.moveTo(-10, 3);
+            c.quadraticCurveTo(-2, -15, 13, -10);
+            c.quadraticCurveTo(6, -3, 9, 3);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = '#ffffff';
+            c.beginPath(); safeRoundRect(c, -11.5, 0, 22, 5.5, 2.8); c.fill();
+            c.beginPath(); c.arc(13.5, -9.5, 3.6, 0, Math.PI * 2); c.fill();
+          } else if (item.id === 'fes') {
+            c.fillStyle = '#9b1c1c';
+            c.strokeStyle = '#4a0d0d';
+            c.lineWidth = 1.2;
+            c.beginPath();
+            c.moveTo(-8, 4);
+            c.lineTo(-6, -10);
+            c.quadraticCurveTo(0, -12.5, 6, -10);
+            c.lineTo(8, 4);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = '#ffd43b';
+            c.fillRect(-7.2, 0.5, 14.4, 2.5);
+            c.strokeStyle = '#111111';
+            c.lineWidth = 1.7;
+            c.beginPath();
+            c.moveTo(0, -11);
+            c.quadraticCurveTo(-9, -9, -11, -1);
+            c.stroke();
+            c.fillStyle = '#111111';
+            c.beginPath(); c.arc(-11, 0, 2.1, 0, Math.PI * 2); c.fill();
+          } else if (item.id === 'pink_headphones') {
+            c.translate(0, -2);
+            c.strokeStyle = '#ff6ea8';
+            c.lineWidth = 3.8;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(-10, 2);
+            c.quadraticCurveTo(0, -15, 10, 2);
+            c.stroke();
+            c.strokeStyle = '#ffc2dd';
+            c.lineWidth = 1.3;
+            c.beginPath();
+            c.moveTo(-8.5, 0.5);
+            c.quadraticCurveTo(0, -14.5, 8.5, 0.5);
+            c.stroke();
+            c.fillStyle = '#ff4d94';
+            c.strokeStyle = '#a61e5c';
+            c.lineWidth = 1.1;
+            c.beginPath(); c.ellipse(-10, 4, 4.2, 5.8, 0.12, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#ffe3f1';
+            c.beginPath(); c.ellipse(-10, 4, 1.8, 3.1, 0.12, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#ff4d94';
+            c.beginPath(); c.ellipse(10, 4, 4.2, 5.8, -0.12, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#ffe3f1';
+            c.beginPath(); c.ellipse(10, 4, 1.8, 3.1, -0.12, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+          return;
+        }
+
+        // Lensler: Parlak göz & iris çizimi
+        if (cat === 'lenses') {
+          c.save();
+          c.translate(w * 0.5, h * 0.5);
+          // Göz akı
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = 'rgba(255,255,255,0.35)';
+          c.lineWidth = 2;
+          c.beginPath(); c.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          // İris
+          const ig = c.createRadialGradient(-2, -2, 2, 0, 0, 12);
+          ig.addColorStop(0, item.color || '#1f1620');
+          ig.addColorStop(1, '#0b0e14');
+          c.fillStyle = ig;
+          c.beginPath(); c.arc(0, 0, 12, 0, Math.PI * 2); c.fill();
+          // Göz bebeği
+          c.fillStyle = '#09090b';
+          c.beginPath(); c.arc(0, 0, 5.2, 0, Math.PI * 2); c.fill();
+          // Işık yansımaları
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(4.2, -4.2, 3.2, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(-4, 3.8, 1.5, 0, Math.PI * 2); c.fill();
+          c.restore();
+          return;
+        }
+
+        // Yüz & Maskeler: Her maskenin kendi oyun içi çizimi
+        if (cat === 'faces') {
+          c.save();
+          c.translate(w * 0.5, h * 0.52);
+          if (item.id === 'none') {
+            c.scale(1.45, 1.45);
+            c.fillStyle = '#c08762';
+            c.strokeStyle = 'rgba(60,35,25,0.35)';
+            c.lineWidth = 1.2;
+            c.beginPath(); c.arc(-9, -10, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.beginPath(); c.arc(9, -10, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#ffb3c6';
+            c.beginPath(); c.arc(-9, -10, 3.3, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(9, -10, 3.3, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#c08762';
+            c.beginPath(); c.ellipse(0, 1, 12.5, 10.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#1f1620';
+            c.beginPath(); c.arc(-4.2, -1.5, 1.8, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(4.2, -1.5, 1.8, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#ff8fab';
+            c.beginPath(); c.arc(0, 2.2, 2.1, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = '#1f1620';
+            c.lineWidth = 1.3;
+            c.beginPath(); c.arc(0, 3.5, 3.6, 0.25, Math.PI - 0.25); c.stroke();
+          } else if (item.id === 'scream') {
+            c.scale(1.85, 1.85);
+            c.fillStyle = '#f8f9fa';
+            c.strokeStyle = '#212529';
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(-8.5, -8.5);
+            c.quadraticCurveTo(0, -12, 8.5, -8.5);
+            c.quadraticCurveTo(11, 2, 7.5, 9.5);
+            c.quadraticCurveTo(0, 14, -7.5, 9.5);
+            c.quadraticCurveTo(-11, 2, -8.5, -8.5);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = '#09090b';
+            c.beginPath(); c.ellipse(-3.2, -2.5, 2.2, 3.4, -0.18, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.ellipse(3.6, -2.5, 2.2, 3.4, 0.18, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.ellipse(0.2, 6.2, 2.1, 4.4, 0, 0, Math.PI * 2); c.fill();
+          } else if (item.id === 'myers') {
+            c.scale(1.9, 1.9);
+            c.fillStyle = '#3b2820';
+            c.beginPath(); c.arc(0, -2, 10, Math.PI, 0); c.fill();
+            c.fillStyle = '#f1f3f5';
+            c.strokeStyle = '#adb5bd';
+            c.lineWidth = 1.3;
+            c.beginPath(); c.ellipse(0, 1, 8.5, 9.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#111111';
+            c.beginPath(); c.ellipse(-3.1, -1.5, 2.1, 1.5, 0, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.ellipse(3.2, -1.5, 2.1, 1.5, 0, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = '#495057';
+            c.lineWidth = 1.2;
+            c.beginPath(); c.moveTo(-3.2, 5.2); c.lineTo(3.4, 5.2); c.stroke();
+          } else if (item.id === 'saw') {
+            c.scale(1.85, 1.85);
+            c.fillStyle = '#141416';
+            c.beginPath(); c.arc(0, -3.5, 10.6, Math.PI * 0.92, Math.PI * 2.08); c.fill();
+            c.fillStyle = '#f8f9fa';
+            c.strokeStyle = '#343a40';
+            c.lineWidth = 1.3;
+            c.beginPath(); c.ellipse(0, 1.2, 8.8, 9.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#111111';
+            c.beginPath(); c.arc(-3.2, -1.6, 2.3, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(3.4, -1.6, 2.3, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#e03131';
+            c.beginPath(); c.arc(-3.2, -1.6, 0.95, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(3.4, -1.6, 0.95, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = '#e03131';
+            c.lineWidth = 1.1;
+            c.beginPath(); c.arc(-4.6, 2.8, 2.2, 0, Math.PI * 2); c.stroke();
+            c.beginPath(); c.arc(-4.6, 2.8, 0.9, 0, Math.PI * 1.6); c.stroke();
+            c.beginPath(); c.arc(4.8, 2.8, 2.2, 0, Math.PI * 2); c.stroke();
+            c.beginPath(); c.arc(4.8, 2.8, 0.9, 0, Math.PI * 1.6); c.stroke();
+            c.strokeStyle = '#212529';
+            c.lineWidth = 1;
+            c.beginPath(); c.moveTo(-2.6, 5.2); c.lineTo(-2.2, 9.6); c.moveTo(2.8, 5.2); c.lineTo(2.4, 9.6); c.stroke();
+            c.strokeStyle = '#c92a2a';
+            c.lineWidth = 1.3;
+            c.beginPath(); c.moveTo(-3.2, 5.6); c.quadraticCurveTo(0.1, 6.8, 3.4, 5.6); c.stroke();
+          }
+          c.restore();
+          return;
+        }
+
+        // Atkılar & Papyon: Kendi oyun içi çizimi
+        if (cat === 'scarves') {
+          c.save();
+          c.translate(w * 0.5, h * 0.52);
+          if (item.id === 'red_bowtie') {
+            c.scale(2.3, 2.3);
+            c.fillStyle = '#e03131';
+            c.strokeStyle = '#7a1010';
+            c.lineWidth = 0.9;
+            c.beginPath(); c.moveTo(0, 0); c.lineTo(-8, -5); c.lineTo(-8, 5); c.closePath(); c.fill(); c.stroke();
+            c.beginPath(); c.moveTo(0, 0); c.lineTo(8, -5); c.lineTo(8, 5); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#c92a2a';
+            c.beginPath(); c.arc(0, 0, 2.8, 0, Math.PI * 2); c.fill(); c.stroke();
+          } else {
+            const col = item.color || '#e03131';
+            // Dalgalanan atkı kuyruğu
+            c.strokeStyle = col;
+            c.lineWidth = 11;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(-20, -4);
+            c.quadraticCurveTo(-2, -12, 18, -2);
+            c.stroke();
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 3.5;
+            c.setLineDash([5, 6]);
+            c.stroke();
+            c.setLineDash([]);
+            // Sarkan uç
+            c.strokeStyle = col;
+            c.lineWidth = 9;
+            c.beginPath();
+            c.moveTo(8, -3);
+            c.quadraticCurveTo(16, 8, 10, 17);
+            c.stroke();
+            c.strokeStyle = '#ffffff';
+            c.lineWidth = 3;
+            c.setLineDash([4, 5]);
+            c.stroke();
+            c.setLineDash([]);
+          }
+          c.restore();
+        }
       }
 
       function renderShop() {
@@ -5760,15 +6087,12 @@
 
           const thumb = document.createElement('div');
           thumb.className = 'shop-item-thumb';
-          if (item.color) {
-            const sw = document.createElement('div');
-            sw.className = 'shop-fur-swatch';
-            sw.style.background = item.color;
-            thumb.appendChild(sw);
-          } else {
-            thumb.style.fontSize = '1.9rem';
-            thumb.textContent = item.icon || '✨';
-          }
+          const thumbCanvas = document.createElement('canvas');
+          thumbCanvas.width = 88;
+          thumbCanvas.height = 64;
+          thumbCanvas.style.display = 'block';
+          drawShopItemThumb(thumbCanvas, activeShopCat, item);
+          thumb.appendChild(thumbCanvas);
 
           const footer = document.createElement('div');
           footer.className = 'shop-item-footer';
@@ -6084,7 +6408,12 @@
         } else if (state.mode === 'intro' || state.mode === 'select') {
           state.cameraX += 75 * dt;
           state.cameraY = groundY(state.cameraX + viewW * 0.25) - viewH * 0.68;
-          if (state.mode === 'select') drawPreviews();
+          if (state.mode === 'select') {
+            drawPreviews();
+            if (dom.shopModal && !dom.shopModal.classList.contains('hidden')) {
+              drawShopPreview();
+            }
+          }
         }
 
         updateParticlesAndEnv(dt);
@@ -6804,6 +7133,7 @@
 
             if (data.matchStart && data.matchStart.startId && data.matchStart.startId !== vm.lastMatchStartId) {
               vm.lastMatchStartId = data.matchStart.startId;
+              vm.mapSeed = Number(data.matchStart.seed) || 0;
               if (vm.role === 'guest' && typeof window.startVsMatchAuto === 'function') {
                 window.startVsMatchAuto();
               }
@@ -6845,10 +7175,10 @@
           update(ref(rtdb, 'vs_rooms/' + vm.roomCode), { settings: settings, updatedAt: Date.now() }).catch(() => {});
         };
 
-        vm.onCloudMatchStart = function (startId, startAt) {
+        vm.onCloudMatchStart = function (startId, startAt, seed) {
           if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
           update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
-            matchStart: { startId: startId, startAt: startAt }
+            matchStart: { startId: startId, startAt: startAt, seed: seed }
           }).catch(() => {});
         };
 
