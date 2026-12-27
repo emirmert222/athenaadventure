@@ -1898,6 +1898,7 @@
               <div class="shop-cat" id="shopCatLenses"><span class="shop-cat-dot"></span> Lensler</div>
               <div class="shop-cat" id="shopCatFaces"><span class="shop-cat-dot"></span> Yüz</div>
               <div class="shop-cat" id="shopCatScarves"><span class="shop-cat-dot"></span> Atkı</div>
+              <div class="shop-cat" id="shopCatHands"><span class="shop-cat-dot"></span> El</div>
             </div>
             <div class="shop-preview-wrap">
               <canvas id="shopPreviewCanvas" width="140" height="105"></canvas>
@@ -2170,6 +2171,9 @@
 
     <div id="portraitBanner">📱 En iyi deneyim için telefonu yatay çevirebilirsin</div>
     <div id="toast" class="hidden"></div>
+    <div id="vsCountdownOverlay" class="hidden" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,14,28,0.48);backdrop-filter:blur(3px);pointer-events:none;">
+      <div id="vsCountdownNum" style="font-size:clamp(4.5rem,18vw,9rem);font-weight:900;color:#ffe066;text-shadow:0 0 36px rgba(255,212,59,0.85),0 8px 24px rgba(0,0,0,0.65);line-height:1;">3</div>
+    </div>
   </div>
 
   <script>
@@ -2380,6 +2384,8 @@
           sourisOwnedFaces: ['none'],
           sourisScarf: 'none',
           sourisOwnedScarves: ['none'],
+          sourisHand: 'none',
+          sourisOwnedHands: ['none'],
           sourisEarnedTitles: ['minik_fare'],
           sourisSelectedTitleId: 'minik_fare',
           athenaTotalCheese: 0,
@@ -2496,6 +2502,12 @@
           if (Array.isArray(parsed.sourisOwnedScarves)) {
             this.data.sourisOwnedScarves = Array.from(new Set(['none'].concat(parsed.sourisOwnedScarves)));
           }
+          if (typeof parsed.sourisHand === 'string') {
+            this.data.sourisHand = parsed.sourisHand;
+          }
+          if (Array.isArray(parsed.sourisOwnedHands)) {
+            this.data.sourisOwnedHands = Array.from(new Set(['none'].concat(parsed.sourisOwnedHands)));
+          }
           if (Array.isArray(parsed.sourisEarnedTitles)) {
             this.data.sourisEarnedTitles = Array.from(new Set(['minik_fare'].concat(parsed.sourisEarnedTitles)));
           }
@@ -2571,6 +2583,8 @@
             sourisOwnedFaces: ['none'],
             sourisScarf: 'none',
             sourisOwnedScarves: ['none'],
+            sourisHand: 'none',
+            sourisOwnedHands: ['none'],
             sourisEarnedTitles: ['minik_fare'],
             sourisSelectedTitleId: 'minik_fare',
             athenaTotalCheese: 0,
@@ -2708,6 +2722,26 @@
           if (state.testMode) return true;
           if (scarfId === 'none') return true;
           return Array.isArray(this.data.sourisOwnedScarves) && this.data.sourisOwnedScarves.indexOf(scarfId) >= 0;
+        },
+        getSourisHand: function () { return this.data.sourisHand || 'none'; },
+        setSourisHand: function (handId) {
+          this.data.sourisHand = handId;
+          this.save();
+        },
+        hasSourisHand: function (handId) {
+          if (state.testMode) return true;
+          if (handId === 'none') return true;
+          return Array.isArray(this.data.sourisOwnedHands) && this.data.sourisOwnedHands.indexOf(handId) >= 0;
+        },
+        buySourisHand: function (handId, price) {
+          if (this.hasSourisHand(handId)) return true;
+          if ((this.data.sourisTotalCheese || 0) < price) return false;
+          this.data.sourisTotalCheese -= price;
+          if (!Array.isArray(this.data.sourisOwnedHands)) this.data.sourisOwnedHands = ['none'];
+          this.data.sourisOwnedHands.push(handId);
+          this.data.sourisHand = handId;
+          this.save();
+          return true;
         },
         getSourisEarnedTitles: function () {
           if (!Array.isArray(this.data.sourisEarnedTitles)) this.data.sourisEarnedTitles = ['minik_fare'];
@@ -3645,6 +3679,8 @@
         if (isOnlineVs) {
           state.mode = 'vs_ending';
           window.VsManager.sendImmediateState(false);
+          const myElimName = getCharDisplayName(state.selectedChar);
+          showToast('💀 ' + myElimName + ' elendi', '', 2600);
           const aliveOps = window.VsManager.getAliveOpponents();
           syncOverlays();
           if (window._vsReturnTimer) window.clearTimeout(window._vsReturnTimer);
@@ -4254,7 +4290,16 @@
         const sFur = charId === 'souris' ? ((customCosmetics && customCosmetics.fur) || SaveManager.getSourisFur()) : 'brown';
         const isWhiteSouris = charId === 'souris' && sFur === 'white';
         const isBlackSouris = charId === 'souris' && sFur === 'black';
-        c.strokeStyle = charId === 'black_maliketh' || isBlackSouris ? '#1d1221' : (eternalAthena ? '#ff66c4' : (charId === 'athena' || isWhiteSouris ? '#e8d8e0' : '#b57b5b'));
+        const SOURIS_FUR_PALETTES = {
+          pink:   { tail: '#ff85b3', body: ['#ffc2dd', '#ff6ea8', '#c2255c'], belly: 'rgba(255, 240, 246, 0.85)', ear: '#ff85b3', head: ['#ffd1e6', '#d6336c'] },
+          purple: { tail: '#b197fc', body: ['#d0bfff', '#845ef7', '#5f3dc4'], belly: 'rgba(243, 240, 255, 0.85)', ear: '#9775fa', head: ['#e5dbff', '#6741d9'] },
+          blue:   { tail: '#74c0fc', body: ['#a5d8ff', '#228be6', '#1864ab'], belly: 'rgba(231, 245, 255, 0.85)', ear: '#4dabf7', head: ['#d0ebff', '#1971c2'] },
+          yellow: { tail: '#ffd43b', body: ['#fff3bf', '#fcc419', '#d99100'], belly: 'rgba(255, 249, 219, 0.88)', ear: '#ffd43b', head: ['#fff3bf', '#e6a800'] },
+          green:  { tail: '#69db7c', body: ['#b2f2bb', '#40c057', '#2b8a3e'], belly: 'rgba(235, 251, 238, 0.85)', ear: '#51cf66', head: ['#d3f9d8', '#2f9e44'] },
+          orange: { tail: '#ffa94d', body: ['#ffd8a8', '#fd7e14', '#d9480f'], belly: 'rgba(255, 244, 230, 0.85)', ear: '#ff922b', head: ['#ffe8cc', '#e8590c'] }
+        };
+        const customFur = charId === 'souris' ? SOURIS_FUR_PALETTES[sFur] : null;
+        c.strokeStyle = charId === 'black_maliketh' || isBlackSouris ? '#1d1221' : (customFur ? customFur.tail : (eternalAthena ? '#ff66c4' : (charId === 'athena' || isWhiteSouris ? '#e8d8e0' : '#b57b5b')));
         c.lineWidth = 3.8;
         c.lineCap = 'round';
         c.beginPath();
@@ -4298,6 +4343,10 @@
           bodyGrad.addColorStop(0, '#343a40');
           bodyGrad.addColorStop(0.65, '#1a1d20');
           bodyGrad.addColorStop(1, '#090a0c');
+        } else if (customFur) {
+          bodyGrad.addColorStop(0, customFur.body[0]);
+          bodyGrad.addColorStop(0.65, customFur.body[1]);
+          bodyGrad.addColorStop(1, customFur.body[2]);
         } else {
           bodyGrad.addColorStop(0, '#b57b56');
           bodyGrad.addColorStop(0.65, '#8d5b3e');
@@ -4309,7 +4358,7 @@
         c.fill();
 
         if (charId !== 'black_maliketh') {
-          c.fillStyle = eternalAthena ? 'rgba(255, 240, 250, 0.92)' : (charId === 'athena' || isWhiteSouris ? 'rgba(255, 255, 255, 0.9)' : (isBlackSouris ? 'rgba(73, 80, 87, 0.65)' : 'rgba(236, 205, 178, 0.72)'));
+          c.fillStyle = eternalAthena ? 'rgba(255, 240, 250, 0.92)' : (customFur ? customFur.belly : (charId === 'athena' || isWhiteSouris ? 'rgba(255, 255, 255, 0.9)' : (isBlackSouris ? 'rgba(73, 80, 87, 0.65)' : 'rgba(236, 205, 178, 0.72)')));
           c.beginPath();
           c.ellipse(4, -14 + bob, 10, 7, -0.05, 0, Math.PI * 2);
           c.fill();
@@ -4392,7 +4441,7 @@
         const headY = -28 + bob;
         const earOuterCol = charId === 'black_maliketh' || isBlackSouris
           ? '#1a1d20'
-          : (eternalAthena ? '#ff99d6' : (charId === 'athena' || isWhiteSouris ? '#f8f0f5' : '#a66e4c'));
+          : (customFur ? customFur.ear : (eternalAthena ? '#ff99d6' : (charId === 'athena' || isWhiteSouris ? '#f8f0f5' : '#a66e4c')));
         const earInnerCol = charId === 'black_maliketh'
           ? '#641220'
           : (eternalAthena ? '#ffe3f5' : '#ffb3c6');
@@ -4431,6 +4480,9 @@
         } else if (isBlackSouris) {
           headGrad.addColorStop(0, '#3a4046');
           headGrad.addColorStop(1, '#121417');
+        } else if (customFur) {
+          headGrad.addColorStop(0, customFur.head[0]);
+          headGrad.addColorStop(1, customFur.head[1]);
         } else {
           headGrad.addColorStop(0, '#c08762');
           headGrad.addColorStop(1, '#7a4d32');
@@ -4534,6 +4586,153 @@
           c.strokeStyle = '#c92a2a';
           c.lineWidth = 1.4;
           c.beginPath(); c.moveTo(-3.2, 5.6); c.quadraticCurveTo(0.1, 6.8, 3.4, 5.6); c.stroke();
+          c.restore();
+        } else if (charId === 'souris' && sFace === 'cem_karaca') {
+          // Cem Karaca yüzü (fotoğrafa göre: dalgalı kahverengi saç, favori, kahverengi çerçeveli büyük yarı saydam gözlük ve gür kahverengi bıyık)
+          c.save();
+          c.translate(headX + 2, headY + 1);
+          // Arkaya uzanan dalgalı koyu kahverengi saç
+          c.fillStyle = '#3b2820';
+          c.beginPath();
+          c.arc(-10.5, 2.5, 4.2, 0, Math.PI * 2);
+          c.arc(-12.5, 5.2, 3.6, 0, Math.PI * 2);
+          c.arc(-9.8, 7.2, 3.4, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.moveTo(-10.2, -2);
+          c.quadraticCurveTo(-11.8, 5.5, -8.5, 10.2);
+          c.lineTo(8.5, 10.2);
+          c.quadraticCurveTo(11.4, 5.5, 10.0, -2);
+          c.arc(0, -2, 10.0, 0, Math.PI, true);
+          c.fill();
+          // Yüz
+          c.fillStyle = '#f2d3bc';
+          c.strokeStyle = '#9c6e50';
+          c.lineWidth = 1.1;
+          c.beginPath(); c.ellipse(0, 1.2, 8.4, 9.2, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Kahverengi favoriler
+          c.fillStyle = '#4a3022';
+          c.beginPath(); c.ellipse(-7.8, 1.4, 2.1, 3.8, -0.15, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(7.8, 1.4, 1.8, 3.4, 0.15, 0, Math.PI * 2); c.fill();
+          // Gözler (gözlük camının arkasında hafif görünür)
+          c.fillStyle = '#1f1612';
+          c.beginPath(); c.arc(-3.6, -1.2, 1.1, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.8, -1.2, 1.1, 0, Math.PI * 2); c.fill();
+          // Büyük koyu kahverengi çerçeveli yarı saydam gözlük
+          c.fillStyle = 'rgba(138, 92, 68, 0.34)';
+          c.strokeStyle = '#2d1a10';
+          c.lineWidth = 1.3;
+          c.beginPath(); safeRoundRect(c, -7.4, -3.9, 6.6, 5.2, 1.6); c.fill(); c.stroke();
+          c.beginPath(); safeRoundRect(c, 1.0, -3.9, 6.6, 5.2, 1.6); c.fill(); c.stroke();
+          c.fillStyle = '#2d1a10';
+          c.fillRect(-1.0, -2.5, 2.2, 1.3);
+          // Gür kahverengi bıyık
+          c.fillStyle = '#4f2c1d';
+          c.beginPath();
+          c.moveTo(0.1, 2.1);
+          c.quadraticCurveTo(-3.8, 1.4, -6.5, 4.9);
+          c.quadraticCurveTo(-3.2, 5.0, 0.1, 4.5);
+          c.quadraticCurveTo(3.4, 5.0, 6.7, 4.9);
+          c.quadraticCurveTo(4.0, 1.4, 0.1, 2.1);
+          c.closePath();
+          c.fill();
+          // Alt dudak / çene çizgisi
+          c.strokeStyle = '#7d523a';
+          c.lineWidth = 1.0;
+          c.beginPath(); c.moveTo(-2.0, 6.6); c.quadraticCurveTo(0.1, 7.3, 2.2, 6.6); c.stroke();
+          c.restore();
+        } else if (charId === 'souris' && sFace === 'spiderman') {
+          // Spiderman maskesi (kırmızı yüz, siyah ağ deseni, siyah çerçeveli beyaz gözler)
+          c.save();
+          c.translate(headX + 2, headY + 1);
+          c.fillStyle = '#d91e18';
+          c.strokeStyle = '#111111';
+          c.lineWidth = 1.3;
+          c.beginPath(); c.ellipse(0, 0.8, 8.8, 9.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Ağ çizgileri (radyal + halkalar)
+          c.strokeStyle = '#1a1a1a';
+          c.lineWidth = 0.7;
+          c.beginPath();
+          c.moveTo(0, -8.5); c.lineTo(0, 10.2);
+          c.moveTo(-8.5, 0.8); c.lineTo(8.5, 0.8);
+          c.moveTo(-6.2, -6.0); c.lineTo(6.2, 7.6);
+          c.moveTo(6.2, -6.0); c.lineTo(-6.2, 7.6);
+          c.stroke();
+          c.beginPath(); c.ellipse(0, 0.8, 4.0, 4.6, 0, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.ellipse(0, 0.8, 6.6, 7.3, 0, 0, Math.PI * 2); c.stroke();
+          // Sol göz (siyah çerçeve + beyaz lens)
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = '#111111';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(-6.8, -2.8);
+          c.quadraticCurveTo(-2.8, -3.5, -1.2, -0.2);
+          c.quadraticCurveTo(-4.4, 2.2, -6.8, -2.8);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          // Sağ göz (siyah çerçeve + beyaz lens)
+          c.beginPath();
+          c.moveTo(6.8, -2.8);
+          c.quadraticCurveTo(2.8, -3.5, 1.2, -0.2);
+          c.quadraticCurveTo(4.4, 2.2, 6.8, -2.8);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.restore();
+        } else if (charId === 'souris' && sFace === 'davy_jones') {
+          // Davy Jones yüzü (ahtapot dokunaçlı sakal, soluk gri-bej ten, derin göz çukurları ve canlı dokunaç animasyonu)
+          c.save();
+          c.translate(headX + 2, headY + 1);
+          const w1 = Math.sin(t * 2.8) * 1.6;
+          const w2 = Math.sin(t * 3.4 + 1.4) * 1.9;
+          const w3 = Math.sin(t * 2.5 + 2.8) * 1.5;
+          const w4 = Math.sin(t * 3.9 + 0.7) * 1.4;
+          // Arka dokunaçlar (sakal)
+          c.strokeStyle = '#6c584c';
+          c.lineWidth = 2.6;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(-6.5, 4); c.quadraticCurveTo(-11.5 + w1 * 0.6, 10, -8.5 + w1, 15.5);
+          c.moveTo(6.5, 4); c.quadraticCurveTo(11.5 - w2 * 0.6, 10, 8.5 - w2, 15.5);
+          c.moveTo(-4.0, 5); c.quadraticCurveTo(-7.5 + w3 * 0.6, 12, -5.0 + w3, 17.5);
+          c.moveTo(4.0, 5); c.quadraticCurveTo(7.5 - w4 * 0.6, 12, 5.0 - w4, 17.5);
+          c.stroke();
+          // Ana yüz (denizden çıkmış eskitme gri-bej/zeytuni ton)
+          c.fillStyle = '#9c8c7c';
+          c.strokeStyle = '#3b322c';
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.ellipse(0, 0.2, 8.4, 8.8, 0, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          // Hafif doku / leke gölgeleri
+          c.fillStyle = 'rgba(72, 62, 54, 0.35)';
+          c.beginPath(); c.arc(-5.5, -2.5, 1.8, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(5.6, -1.8, 1.6, 0, Math.PI * 2); c.fill();
+          // Derin göz çukurları ve küçük parlak gözler
+          c.fillStyle = '#2d2420';
+          c.beginPath(); c.ellipse(-3.2, -1.5, 2.3, 1.9, 0.1, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.4, -1.5, 2.3, 1.9, -0.1, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#d9b89c';
+          c.beginPath(); c.arc(-3.1, -1.5, 0.75, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.3, -1.5, 0.75, 0, Math.PI * 2); c.fill();
+          // Ön ahtapot dokunaçları (bıyık/sakal kıvrımları - yumuşak hareket)
+          c.strokeStyle = '#c4a98e';
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.moveTo(-2.5, 2.2); c.quadraticCurveTo(-5.8 + w2 * 0.7, 9.0, -3.2 + w2, 16.5);
+          c.moveTo(2.5, 2.2); c.quadraticCurveTo(5.8 - w1 * 0.7, 9.0, 3.2 - w1, 16.5);
+          c.moveTo(-0.4, 2.6); c.quadraticCurveTo(-1.8 + w4 * 0.65, 11.0, 0.6 + w4, 18.2);
+          c.moveTo(0.8, 2.6); c.quadraticCurveTo(2.6 - w3 * 0.65, 10.5, -0.8 - w3, 17.6);
+          c.stroke();
+          // Dokunaç koyu kenar vurgusu
+          c.strokeStyle = '#5c4b40';
+          c.lineWidth = 0.85;
+          c.beginPath();
+          c.moveTo(-5.2, 3.6); c.quadraticCurveTo(-9.2 + w1 * 0.5, 9.5, -7.2 + w1 * 0.85, 14.8);
+          c.moveTo(5.2, 3.6); c.quadraticCurveTo(9.2 - w2 * 0.5, 9.5, 7.2 - w2 * 0.85, 14.8);
+          c.stroke();
           c.restore();
         } else {
           // Göz & Lens
@@ -4651,80 +4850,297 @@
             c.fillStyle = '#ffe3f1';
             c.beginPath(); c.ellipse(earRx, earRy, 1.8, 2.9, -0.12, 0, Math.PI * 2); c.fill();
             c.restore();
+          } else if (sHat === 'cem_karaca') {
+            // Cem Karaca'nın fotoğraftaki krem/bej geniş kenarlı fedora şapkası ve kahverengi şeridi
+            c.save();
+            c.translate(headX, headY - 10);
+            // Geniş krem/bej kenar (brim)
+            c.fillStyle = '#e8d5bd';
+            c.strokeStyle = '#8c6950';
+            c.lineWidth = 1.1;
+            c.beginPath(); c.ellipse(0, 2.2, 15.8, 3.9, -0.05, 0, Math.PI * 2); c.fill(); c.stroke();
+            // İç gölge
+            c.fillStyle = 'rgba(110, 74, 52, 0.25)';
+            c.beginPath(); c.ellipse(0, 2.4, 12.6, 2.2, -0.05, 0, Math.PI * 2); c.fill();
+            // Kubbe / taç
+            c.fillStyle = '#f3e3ce';
+            c.beginPath();
+            c.moveTo(-8.8, 2);
+            c.quadraticCurveTo(-8.0, -9.8, -3.5, -11.6);
+            c.quadraticCurveTo(0, -10.4, 3.5, -11.6);
+            c.quadraticCurveTo(8.0, -9.8, 8.8, 2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Kalın koyu kahverengi şerit
+            c.fillStyle = '#5c3424';
+            c.fillRect(-8.5, -1.6, 17.0, 3.2);
+            c.restore();
+          } else if (sHat === 'jack_sparrow') {
+            // Jack Sparrow üçgen (tricorn) deri korsan şapkası (yeni fotoğrafa göre: koyu eskitme gri-kahve geniş kanatlar, öne inen V uç ve koyu kırmızı bandana)
+            c.save();
+            c.translate(headX, headY - 10);
+            // Altındaki koyu bordo/kırmızı bandana
+            c.fillStyle = '#7c1d21';
+            c.strokeStyle = '#3b0a0c';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            safeRoundRect(c, -10.8, 0.4, 21.6, 3.6, 1.4);
+            c.fill();
+            c.stroke();
+            // Sol taraftan sarkan ince rasta uçları
+            c.strokeStyle = '#241c18';
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.moveTo(-10.2, 2.2);
+            c.quadraticCurveTo(-13.0, 5.2, -12.4, 8.6);
+            c.moveTo(-9.0, 2.6);
+            c.quadraticCurveTo(-11.0, 5.8, -10.6, 9.2);
+            c.stroke();
+            // Geniş üçgen (tricorn) eskitme deri gövde
+            const jsBody = c.createLinearGradient(0, -11, 0, 2);
+            jsBody.addColorStop(0, '#5a5f64');
+            jsBody.addColorStop(0.45, '#343638');
+            jsBody.addColorStop(1, '#18181a');
+            c.fillStyle = jsBody;
+            c.strokeStyle = '#111214';
+            c.lineWidth = 1.0;
+            c.beginPath();
+            c.moveTo(-17.8, -4.6); // sol dış uç
+            c.quadraticCurveTo(-9.2, -11.4, -0.4, -12.2); // üst-sol sırt
+            c.quadraticCurveTo(8.8, -10.8, 17.6, -3.2); // sağ dış uç
+            c.quadraticCurveTo(14.0, 1.4, 6.2, 1.2); // sağ alt kanat
+            c.lineTo(0.2, 2.8); // öne inen V uç
+            c.lineTo(-6.2, 1.0); // sol alt kanat
+            c.quadraticCurveTo(-14.2, 0.6, -17.8, -4.6);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // İç/ön üçgen katman vurgusu (ışık alan deri yüzey)
+            const jsFront = c.createLinearGradient(-4, -9, 6, 2);
+            jsFront.addColorStop(0, 'rgba(130, 134, 138, 0.42)');
+            jsFront.addColorStop(1, 'rgba(20, 20, 22, 0.15)');
+            c.fillStyle = jsFront;
+            c.beginPath();
+            c.moveTo(-6.5, -9.8);
+            c.quadraticCurveTo(1.5, -10.4, 8.8, -5.8);
+            c.lineTo(0.2, 2.4);
+            c.closePath();
+            c.fill();
+            // Eskitme dikiş/kat izleri
+            c.strokeStyle = 'rgba(205, 195, 185, 0.32)';
+            c.lineWidth = 0.7;
+            c.beginPath();
+            c.moveTo(-16.2, -4.4);
+            c.quadraticCurveTo(-8.4, -9.8, -0.4, -10.6);
+            c.quadraticCurveTo(8.2, -9.2, 16.0, -3.0);
+            c.stroke();
+            c.restore();
+          } else if (sHat === 'davy_jones') {
+            // Davy Jones üçgen (tricorn) deniz yosunlu ve kabuklu korsan şapkası
+            c.save();
+            c.translate(headX, headY - 11);
+            const djBody = c.createLinearGradient(0, -14, 0, 3);
+            djBody.addColorStop(0, '#5a524c');
+            djBody.addColorStop(0.5, '#352f2b');
+            djBody.addColorStop(1, '#1a1715');
+            c.fillStyle = djBody;
+            c.strokeStyle = '#12100e';
+            c.lineWidth = 1.05;
+            c.beginPath();
+            c.moveTo(-16.8, -4.8);
+            c.quadraticCurveTo(-11.5, -13.6, -2.5, -12.8);
+            c.quadraticCurveTo(2.5, -14.2, 11.2, -13.4);
+            c.quadraticCurveTo(16.8, -8.5, 16.4, -2.2);
+            c.quadraticCurveTo(12.2, 2.4, 5.2, 1.8);
+            c.lineTo(0, 3.0);
+            c.lineTo(-5.2, 1.8);
+            c.quadraticCurveTo(-12.2, 2.0, -16.8, -4.8);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // İç kenar vurgusu
+            c.strokeStyle = 'rgba(180, 168, 152, 0.35)';
+            c.lineWidth = 0.8;
+            c.beginPath();
+            c.moveTo(-14.8, -4.6);
+            c.quadraticCurveTo(-9.5, -11.6, 0, -10.8);
+            c.quadraticCurveTo(9.5, -11.4, 14.5, -2.6);
+            c.stroke();
+            // Yosun ve deniz kabuğu detayları (barnacles)
+            c.fillStyle = '#5c6b4d';
+            c.beginPath();
+            c.arc(-7.5, -8.5, 2.0, 0, Math.PI * 2);
+            c.arc(6.8, -9.2, 1.8, 0, Math.PI * 2);
+            c.arc(-10.5, -3.5, 1.5, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#bfb6a8';
+            c.beginPath();
+            c.arc(-3.2, -6.4, 1.2, 0, Math.PI * 2);
+            c.arc(4.2, -5.2, 1.1, 0, Math.PI * 2);
+            c.arc(9.8, -4.2, 1.2, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
           }
         }
 
-        c.restore();
-      }
-
-      function drawMouseEmoji(c, em, elapsed, bx, baseBy) {
-        if (!em) return;
-        const by = baseBy - Math.abs(Math.sin(elapsed * 8.5)) * 12 * Math.exp(-elapsed * 1.4);
-        const popScale = elapsed < 0.28
-          ? (0.55 + Math.sin((elapsed / 0.28) * Math.PI * 0.72) * 0.62)
-          : (1.0 + Math.sin(elapsed * 8.5) * 0.08 * Math.exp(-elapsed * 1.6));
-
-        c.save();
-        c.translate(bx, by);
-        c.scale(popScale, popScale);
-        c.translate(-bx, -by);
-
-        // Fare kulakları
-        c.fillStyle = '#fff5f8';
-        c.strokeStyle = '#c8b6be';
-        c.lineWidth = 1.6;
-        c.beginPath(); c.arc(bx - 12, by - 11, 6.8, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.beginPath(); c.arc(bx + 12, by - 11, 6.8, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.fillStyle = '#ffb3c6';
-        c.beginPath(); c.arc(bx - 12, by - 11, 3.6, 0, Math.PI * 2); c.fill();
-        c.beginPath(); c.arc(bx + 12, by - 11, 3.6, 0, Math.PI * 2); c.fill();
-
-        // Fare yüzü
-        c.fillStyle = '#fff9fc';
-        c.strokeStyle = '#c8b6be';
-        c.lineWidth = 1.8;
-        c.beginPath(); c.ellipse(bx, by, 14, 11.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        // İfade (Sadece fare simgesinde)
-        c.strokeStyle = '#1f1620';
-        c.fillStyle = '#1f1620';
-        c.lineWidth = 2;
-        c.lineCap = 'round';
-        if (em === 'happy') {
-          c.beginPath(); c.arc(bx - 5, by - 2, 2.6, Math.PI, 0); c.stroke();
-          c.beginPath(); c.arc(bx + 5, by - 2, 2.6, Math.PI, 0); c.stroke();
-          c.beginPath(); c.arc(bx, by + 2.5, 4.6, 0.2, Math.PI - 0.2); c.stroke();
-        } else if (em === 'sad') {
-          c.beginPath(); c.arc(bx - 5, by - 2.5, 2, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx + 5, by - 2.5, 2, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#38bdf8';
-          c.beginPath(); c.arc(bx + 6.5, by + 1.5, 2, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx, by + 9, 4.2, Math.PI + 0.3, -0.3); c.stroke();
-        } else if (em === 'angry') {
-          c.beginPath(); c.moveTo(bx - 8, by - 5.5); c.lineTo(bx - 2.8, by - 2.8); c.stroke();
-          c.beginPath(); c.moveTo(bx + 8, by - 5.5); c.lineTo(bx + 2.8, by - 2.8); c.stroke();
-          c.beginPath(); c.arc(bx - 5, by - 1, 1.8, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx + 5, by - 1, 1.8, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx, by + 9, 4, Math.PI + 0.3, -0.3); c.stroke();
-        } else if (em === 'cool') {
-          c.fillStyle = '#111827';
-          c.fillRect(bx - 10, by - 5, 8.2, 5);
-          c.fillRect(bx + 1.8, by - 5, 8.2, 5);
-          c.fillRect(bx - 1.8, by - 3.6, 3.6, 1.8);
-          c.beginPath(); c.arc(bx, by + 3, 4.2, 0.25, Math.PI - 0.25); c.stroke();
-        } else if (em === 'surprised') {
-          c.beginPath(); c.arc(bx - 5, by - 2.5, 2.3, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx + 5, by - 2.5, 2.3, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(bx, by + 5.5, 3.2, 0, Math.PI * 2); c.stroke();
-        } else if (em === 'love') {
-          c.fillStyle = '#ff4d6d';
-          c.font = 'bold 10px sans-serif';
-          c.textBaseline = 'middle';
-          c.fillText('❤', bx - 5.2, by - 1.5);
-          c.fillText('❤', bx + 5.2, by - 1.5);
-          c.textBaseline = 'alphabetic';
-          c.beginPath(); c.arc(bx, by + 3, 4.2, 0.2, Math.PI - 0.2); c.stroke();
+        // Souris El Eşyası (Türk Bayrağı / Zülfikar Kılıcı)
+        if (charId === 'souris') {
+          const sHand = (customCosmetics && customCosmetics.hand) ? customCosmetics.hand : SaveManager.getSourisHand();
+          if (sHand === 'tr_flag') {
+            c.save();
+            const poleX = 16;
+            const poleY = -12 + bob;
+            const wave = Math.sin(t * 7.5) * 2.2;
+            // Karakterin yüzünü kapatmaması için öne eğik açı
+            c.translate(poleX, poleY);
+            c.rotate(0.42);
+            // Bayrak direği
+            c.strokeStyle = '#6c4a2e';
+            c.lineWidth = 2.4;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(0, 2);
+            c.lineTo(0, -34);
+            c.stroke();
+            // Altın topuz
+            c.fillStyle = '#ffd43b';
+            c.beginPath();
+            c.arc(0, -35, 2.2, 0, Math.PI * 2);
+            c.fill();
+            // Dalgalanan kırmızı bayrak gövdesi
+            const fx = 0.2;
+            const fy = -33.5;
+            c.fillStyle = '#e30a17';
+            c.strokeStyle = '#99000d';
+            c.lineWidth = 0.8;
+            c.beginPath();
+            c.moveTo(fx, fy);
+            c.quadraticCurveTo(fx + 12, fy + wave, fx + 24, fy - 0.5 + wave * 0.6);
+            c.lineTo(fx + 24, fy + 14.5 + wave * 0.6);
+            c.quadraticCurveTo(fx + 12, fy + 15 + wave, fx, fy + 15);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Hilal
+            const cx = fx + 8.6;
+            const cy = fy + 7.4 + wave * 0.35;
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            c.arc(cx, cy, 4.1, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#e30a17';
+            c.beginPath();
+            c.arc(cx + 1.35, cy, 3.25, 0, Math.PI * 2);
+            c.fill();
+            // Yıldız
+            const sx = fx + 15.2;
+            const sy = fy + 7.4 + wave * 0.45;
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            for (let si = 0; si < 5; si++) {
+              const aOuter = -Math.PI / 2 + (si * 2 * Math.PI) / 5;
+              const aInner = aOuter + Math.PI / 5;
+              const ox = sx + Math.cos(aOuter) * 2.15;
+              const oy = sy + Math.sin(aOuter) * 2.15;
+              const ix = sx + Math.cos(aInner) * 0.9;
+              const iy = sy + Math.sin(aInner) * 0.9;
+              if (si === 0) c.moveTo(ox, oy);
+              else c.lineTo(ox, oy);
+              c.lineTo(ix, iy);
+            }
+            c.closePath();
+            c.fill();
+            c.restore();
+          } else if (sHand === 'zulfikar') {
+            c.save();
+            const sx = 16;
+            const sy = -12 + bob;
+            // Karakterin yüzünü kapatmaması için öne eğik açı
+            c.translate(sx, sy);
+            c.rotate(0.55);
+            // Kıvrık altın topuzlu ahşap kabza (fotoğraftaki gibi)
+            c.fillStyle = '#7c3f1d';
+            c.strokeStyle = '#3b1c0a';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            c.moveTo(-2.1, 0);
+            c.lineTo(2.1, 0);
+            c.lineTo(2.4, 7.2);
+            c.lineTo(-2.4, 7.2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Kabza perçinleri
+            c.fillStyle = '#e2e8f0';
+            c.beginPath();
+            c.arc(0, 2.5, 0.55, 0, Math.PI * 2);
+            c.arc(0, 5.2, 0.55, 0, Math.PI * 2);
+            c.fill();
+            // Kıvrımlı pirinç/altın topuz
+            c.fillStyle = '#d4af37';
+            c.strokeStyle = '#7a5c00';
+            c.lineWidth = 0.85;
+            c.beginPath();
+            c.moveTo(-2.5, 7.2);
+            c.lineTo(2.5, 7.2);
+            c.quadraticCurveTo(4.2, 10.5, 1.5, 12.2);
+            c.quadraticCurveTo(-1.2, 13.0, -2.8, 10.6);
+            c.quadraticCurveTo(-3.4, 8.8, -2.5, 7.2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Altın/pirinç balçak (haç biçimli, sivri kenarlı)
+            c.fillStyle = '#d4af37';
+            c.strokeStyle = '#7a5c00';
+            c.lineWidth = 0.85;
+            c.beginPath();
+            c.moveTo(-7.2, -1.0);
+            c.lineTo(-1.6, -2.6);
+            c.lineTo(0, -5.2);
+            c.lineTo(1.6, -2.6);
+            c.lineTo(7.2, -1.0);
+            c.lineTo(1.6, 0.6);
+            c.lineTo(0, 2.0);
+            c.lineTo(-1.6, 0.6);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Kavisli çift uçlu çelik namlu (fotoğraftaki pala formu)
+            const bladeGrad = c.createLinearGradient(-6, -40, 6, -2);
+            bladeGrad.addColorStop(0, '#f8fafc');
+            bladeGrad.addColorStop(0.5, '#cbd5e1');
+            bladeGrad.addColorStop(1, '#94a3b8');
+            c.fillStyle = bladeGrad;
+            c.strokeStyle = '#334155';
+            c.lineWidth = 0.85;
+            c.beginPath();
+            c.moveTo(-2.5, -2.4);
+            c.quadraticCurveTo(-5.8, -16, -2.2, -30.5); // sol sırt kavisi
+            c.lineTo(-0.2, -39.5); // üst/sol sivri uç
+            c.quadraticCurveTo(0.8, -32, 2.0, -28.0); // orta V çentik
+            c.lineTo(4.2, -37.2); // alt/sağ sivri uç
+            c.quadraticCurveTo(4.8, -18, 2.5, -2.4); // sağ keskin ağız kavisi
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Namlu üzeri ince siyah hat yazısı / kaligrafi detayı
+            c.strokeStyle = 'rgba(20, 20, 24, 0.72)';
+            c.lineWidth = 0.75;
+            c.beginPath();
+            c.moveTo(-0.8, -6.5);
+            c.lineTo(-1.6, -12.0);
+            c.moveTo(-1.8, -14.5);
+            c.lineTo(-2.1, -21.0);
+            c.stroke();
+            // Dairesel mühür detayı
+            c.beginPath();
+            c.arc(-0.9, -24.5, 1.8, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
         }
+
         c.restore();
       }
 
@@ -5732,7 +6148,45 @@
           window._vsReturnTimer = null;
         }
         if (dom.vsModal) dom.vsModal.classList.add('hidden');
-        startGame(state.selectedChar);
+        if (typeof window.startVsWithCountdown === 'function') {
+          window.startVsWithCountdown(state.selectedChar);
+        } else {
+          startGame(state.selectedChar);
+        }
+      };
+
+      window.startVsWithCountdown = function (charId) {
+        if (window._vsCountdownTimer) {
+          window.clearInterval(window._vsCountdownTimer);
+          window._vsCountdownTimer = null;
+        }
+        const overlay = document.getElementById('vsCountdownOverlay');
+        const numEl = document.getElementById('vsCountdownNum');
+        if (!overlay || !numEl) {
+          startGame(charId);
+          return;
+        }
+        if (dom.vsModal) dom.vsModal.classList.add('hidden');
+        let count = 3;
+        numEl.textContent = String(count);
+        numEl.style.color = '#ffe066';
+        overlay.classList.remove('hidden');
+        MusicEngine.playJump();
+
+        window._vsCountdownTimer = window.setInterval(function () {
+          count--;
+          if (count > 0) {
+            numEl.textContent = String(count);
+            numEl.style.color = count === 2 ? '#7dd3fc' : '#ff85b3';
+            MusicEngine.playJump();
+          } else {
+            window.clearInterval(window._vsCountdownTimer);
+            window._vsCountdownTimer = null;
+            overlay.classList.add('hidden');
+            MusicEngine.playUnlock();
+            startGame(charId);
+          }
+        }, 1000);
       };
 
       window.VsManager = {
@@ -5966,8 +6420,10 @@
                 const deathX = eff.x !== undefined ? eff.x : (Number(payload.worldX) || 0);
                 const deathH = eff.h !== undefined ? eff.h : (Number(payload.h) || 0);
                 const opChar = CHAR_CONFIG[payload.charId] ? payload.charId : 'souris';
+                const opName = payload.name || 'Rakip';
                 spawnDeathEffect(deathX, deathH, opChar);
-                spawnPopup(deathX, deathH + 58, '💀 ' + (payload.name || 'Rakip') + ' Elendi!', '#ff8fa3');
+                spawnPopup(deathX, deathH + 58, '💀 ' + opName + ' elendi', '#ff8fa3');
+                showToast('💀 ' + opName + ' elendi', '', 2600);
               }
             }
           } else {
@@ -6230,13 +6686,22 @@
         furs: [
           { id: 'brown', name: 'Klasik', price: 0, color: '#9c6644' },
           { id: 'white', name: 'Beyaz', price: 0, color: '#f1f5f9' },
-          { id: 'black', name: 'Gece Siyahı', price: 150, color: '#1a1d20' }
+          { id: 'black', name: 'Gece Siyahı', price: 150, color: '#1a1d20' },
+          { id: 'pink', name: 'Pembe', price: 150, color: '#ff6ea8' },
+          { id: 'purple', name: 'Mor', price: 150, color: '#845ef7' },
+          { id: 'blue', name: 'Mavi', price: 150, color: '#228be6' },
+          { id: 'yellow', name: 'Sarı', price: 150, color: '#fcc419' },
+          { id: 'green', name: 'Yeşil', price: 150, color: '#40c057' },
+          { id: 'orange', name: 'Turuncu', price: 150, color: '#fd7e14' }
         ],
         hats: [
           { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
           { id: 'santa', name: 'Noel Şapkası', price: 100, icon: '🎅' },
           { id: 'fes', name: 'Fes', price: 120, icon: '🎩' },
-          { id: 'pink_headphones', name: 'Pembe Kulaklık', price: 200, icon: '🎧' }
+          { id: 'pink_headphones', name: 'Pembe Kulaklık', price: 200, icon: '🎧' },
+          { id: 'cem_karaca', name: 'Cem Karaca', price: 200, icon: '🎩' },
+          { id: 'jack_sparrow', name: 'Jack Sparrow', price: 200, icon: '🏴‍☠️' },
+          { id: 'davy_jones', name: 'Davy Jones', price: 300, icon: '🐙' }
         ],
         lenses: [
           { id: 'none', name: 'Doğal', price: 0, color: '#1f1620' },
@@ -6248,7 +6713,10 @@
           { id: 'none', name: 'Yok', price: 0, icon: '🐭' },
           { id: 'scream', name: 'Ghostface', price: 250, icon: '👻' },
           { id: 'myers', name: 'Myers', price: 250, icon: '🔪' },
-          { id: 'saw', name: 'Testere', price: 300, icon: '🤡' }
+          { id: 'saw', name: 'Testere', price: 300, icon: '🤡' },
+          { id: 'cem_karaca', name: 'Cem Karaca', price: 200, icon: '🕶️' },
+          { id: 'spiderman', name: 'Spiderman', price: 300, icon: '🕷️' },
+          { id: 'davy_jones', name: 'Davy Jones', price: 300, icon: '🐙' }
         ],
         scarves: [
           { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
@@ -6261,11 +6729,16 @@
           { id: 'orange_striped', name: 'Turuncu Atkı', price: 60, color: '#fd7e14' },
           { id: 'black_striped', name: 'Siyah Atkı', price: 80, color: '#212529' },
           { id: 'red_bowtie', name: 'Kırmızı Papyon', price: 120, icon: '🎀' }
+        ],
+        hands: [
+          { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
+          { id: 'tr_flag', name: 'Türk Bayrağı', price: 0, icon: '🇹🇷' },
+          { id: 'zulfikar', name: 'Zülfikar Kılıcı', price: 500, icon: '⚔️' }
         ]
       };
 
       let activeShopCat = 'furs';
-      let shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null };
+      let shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null, hands: null };
 
       function drawShopPreview() {
         if (!dom.shopPreviewCanvas) return;
@@ -6280,7 +6753,8 @@
           hat: shopPreview.hats || SaveManager.getSourisHat(),
           lens: shopPreview.lenses || SaveManager.getSourisLens(),
           face: shopPreview.faces || SaveManager.getSourisFace(),
-          scarf: shopPreview.scarves || SaveManager.getSourisScarf()
+          scarf: shopPreview.scarves || SaveManager.getSourisScarf(),
+          hand: shopPreview.hands || SaveManager.getSourisHand()
         };
         drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, py, 1.15, 0, tilt, true, previewCosmetics);
       }
@@ -6391,121 +6865,166 @@
             c.beginPath(); c.ellipse(10, 4, 4.2, 5.8, -0.12, 0, Math.PI * 2); c.fill(); c.stroke();
             c.fillStyle = '#ffe3f1';
             c.beginPath(); c.ellipse(10, 4, 1.8, 3.1, -0.12, 0, Math.PI * 2); c.fill();
-          }
-          c.restore();
-          return;
-        }
-
-        // Lensler: Parlak göz & iris çizimi
-        if (cat === 'lenses') {
-          c.save();
-          c.translate(w * 0.5, h * 0.5);
-          // Göz akı
-          c.fillStyle = '#ffffff';
-          c.strokeStyle = 'rgba(255,255,255,0.35)';
-          c.lineWidth = 2;
-          c.beginPath(); c.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-          // İris
-          const ig = c.createRadialGradient(-2, -2, 2, 0, 0, 12);
-          ig.addColorStop(0, item.color || '#1f1620');
-          ig.addColorStop(1, '#0b0e14');
-          c.fillStyle = ig;
-          c.beginPath(); c.arc(0, 0, 12, 0, Math.PI * 2); c.fill();
-          // Göz bebeği
-          c.fillStyle = '#09090b';
-          c.beginPath(); c.arc(0, 0, 5.2, 0, Math.PI * 2); c.fill();
-          // Işık yansımaları
-          c.fillStyle = '#ffffff';
-          c.beginPath(); c.arc(4.2, -4.2, 3.2, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(-4, 3.8, 1.5, 0, Math.PI * 2); c.fill();
-          c.restore();
-          return;
-        }
-
-        // Yüz & Maskeler: Her maskenin kendi oyun içi çizimi
-        if (cat === 'faces') {
-          c.save();
-          c.translate(w * 0.5, h * 0.52);
-          if (item.id === 'none') {
-            c.scale(1.45, 1.45);
-            c.fillStyle = '#c08762';
-            c.strokeStyle = 'rgba(60,35,25,0.35)';
-            c.lineWidth = 1.2;
-            c.beginPath(); c.arc(-9, -10, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.beginPath(); c.arc(9, -10, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#ffb3c6';
-            c.beginPath(); c.arc(-9, -10, 3.3, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.arc(9, -10, 3.3, 0, Math.PI * 2); c.fill();
-            c.fillStyle = '#c08762';
-            c.beginPath(); c.ellipse(0, 1, 12.5, 10.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#1f1620';
-            c.beginPath(); c.arc(-4.2, -1.5, 1.8, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.arc(4.2, -1.5, 1.8, 0, Math.PI * 2); c.fill();
-            c.fillStyle = '#ff8fab';
-            c.beginPath(); c.arc(0, 2.2, 2.1, 0, Math.PI * 2); c.fill();
-            c.strokeStyle = '#1f1620';
-            c.lineWidth = 1.3;
-            c.beginPath(); c.arc(0, 3.5, 3.6, 0.25, Math.PI - 0.25); c.stroke();
-          } else if (item.id === 'scream') {
-            c.scale(1.85, 1.85);
-            c.fillStyle = '#f8f9fa';
-            c.strokeStyle = '#212529';
-            c.lineWidth = 1.4;
+          } else if (item.id === 'cem_karaca') {
+            // Market önizlemesi: Krem/bej Cem Karaca fedora şapkası
+            c.fillStyle = '#e8d5bd';
+            c.strokeStyle = '#8c6950';
+            c.lineWidth = 1.1;
+            c.beginPath(); c.ellipse(0, 3.2, 15.8, 3.9, -0.05, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#f3e3ce';
             c.beginPath();
-            c.moveTo(-8.5, -8.5);
-            c.quadraticCurveTo(0, -12, 8.5, -8.5);
-            c.quadraticCurveTo(11, 2, 7.5, 9.5);
-            c.quadraticCurveTo(0, 14, -7.5, 9.5);
-            c.quadraticCurveTo(-11, 2, -8.5, -8.5);
+            c.moveTo(-8.8, 3);
+            c.quadraticCurveTo(-8.0, -8.8, -3.5, -10.6);
+            c.quadraticCurveTo(0, -9.4, 3.5, -10.6);
+            c.quadraticCurveTo(8.0, -8.8, 8.8, 3);
             c.closePath();
             c.fill();
             c.stroke();
-            c.fillStyle = '#09090b';
-            c.beginPath(); c.ellipse(-3.2, -2.5, 2.2, 3.4, -0.18, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.ellipse(3.6, -2.5, 2.2, 3.4, 0.18, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.ellipse(0.2, 6.2, 2.1, 4.4, 0, 0, Math.PI * 2); c.fill();
-          } else if (item.id === 'myers') {
-            c.scale(1.9, 1.9);
-            c.fillStyle = '#3b2820';
-            c.beginPath(); c.arc(0, -2, 10, Math.PI, 0); c.fill();
-            c.fillStyle = '#f1f3f5';
-            c.strokeStyle = '#adb5bd';
-            c.lineWidth = 1.3;
-            c.beginPath(); c.ellipse(0, 1, 8.5, 9.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#111111';
-            c.beginPath(); c.ellipse(-3.1, -1.5, 2.1, 1.5, 0, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.ellipse(3.2, -1.5, 2.1, 1.5, 0, 0, Math.PI * 2); c.fill();
-            c.strokeStyle = '#495057';
-            c.lineWidth = 1.2;
-            c.beginPath(); c.moveTo(-3.2, 5.2); c.lineTo(3.4, 5.2); c.stroke();
-          } else if (item.id === 'saw') {
-            c.scale(1.85, 1.85);
-            c.fillStyle = '#141416';
-            c.beginPath(); c.arc(0, -3.5, 10.6, Math.PI * 0.92, Math.PI * 2.08); c.fill();
-            c.fillStyle = '#f8f9fa';
-            c.strokeStyle = '#343a40';
-            c.lineWidth = 1.3;
-            c.beginPath(); c.ellipse(0, 1.2, 8.8, 9.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#111111';
-            c.beginPath(); c.arc(-3.2, -1.6, 2.3, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.arc(3.4, -1.6, 2.3, 0, Math.PI * 2); c.fill();
-            c.fillStyle = '#e03131';
-            c.beginPath(); c.arc(-3.2, -1.6, 0.95, 0, Math.PI * 2); c.fill();
-            c.beginPath(); c.arc(3.4, -1.6, 0.95, 0, Math.PI * 2); c.fill();
-            c.strokeStyle = '#e03131';
-            c.lineWidth = 1.1;
-            c.beginPath(); c.arc(-4.6, 2.8, 2.2, 0, Math.PI * 2); c.stroke();
-            c.beginPath(); c.arc(-4.6, 2.8, 0.9, 0, Math.PI * 1.6); c.stroke();
-            c.beginPath(); c.arc(4.8, 2.8, 2.2, 0, Math.PI * 2); c.stroke();
-            c.beginPath(); c.arc(4.8, 2.8, 0.9, 0, Math.PI * 1.6); c.stroke();
-            c.strokeStyle = '#212529';
-            c.lineWidth = 1;
-            c.beginPath(); c.moveTo(-2.6, 5.2); c.lineTo(-2.2, 9.6); c.moveTo(2.8, 5.2); c.lineTo(2.4, 9.6); c.stroke();
-            c.strokeStyle = '#c92a2a';
-            c.lineWidth = 1.3;
-            c.beginPath(); c.moveTo(-3.2, 5.6); c.quadraticCurveTo(0.1, 6.8, 3.4, 5.6); c.stroke();
+            c.fillStyle = '#5c3424';
+            c.fillRect(-8.5, -0.6, 17.0, 3.2);
+          } else if (item.id === 'jack_sparrow') {
+            // Market önizlemesi: Yeni fotoğrafa göre koyu eskitme gri-kahve Jack Sparrow korsan şapkası ve kırmızı bandana
+            c.translate(0, 1);
+            c.fillStyle = '#7c1d21';
+            c.strokeStyle = '#3b0a0c';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            safeRoundRect(c, -10.8, 1.4, 21.6, 3.6, 1.4);
+            c.fill();
+            c.stroke();
+            c.strokeStyle = '#241c18';
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.moveTo(-10.2, 3.2);
+            c.quadraticCurveTo(-13.0, 6.2, -12.4, 9.6);
+            c.moveTo(-9.0, 3.6);
+            c.quadraticCurveTo(-11.0, 6.8, -10.6, 10.2);
+            c.stroke();
+            const jsBody = c.createLinearGradient(0, -10, 0, 3);
+            jsBody.addColorStop(0, '#5a5f64');
+            jsBody.addColorStop(0.45, '#343638');
+            jsBody.addColorStop(1, '#18181a');
+            c.fillStyle = jsBody;
+            c.strokeStyle = '#111214';
+            c.lineWidth = 1.0;
+            c.beginPath();
+            c.moveTo(-17.8, -3.6);
+            c.quadraticCurveTo(-9.2, -10.4, -0.4, -11.2);
+            c.quadraticCurveTo(8.8, -9.8, 17.6, -2.2);
+            c.quadraticCurveTo(14.0, 2.4, 6.2, 2.2);
+            c.lineTo(0.2, 3.8);
+            c.lineTo(-6.2, 2.0);
+            c.quadraticCurveTo(-14.2, 1.6, -17.8, -3.6);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            const jsFront = c.createLinearGradient(-4, -8, 6, 3);
+            jsFront.addColorStop(0, 'rgba(130, 134, 138, 0.42)');
+            jsFront.addColorStop(1, 'rgba(20, 20, 22, 0.15)');
+            c.fillStyle = jsFront;
+            c.beginPath();
+            c.moveTo(-6.5, -8.8);
+            c.quadraticCurveTo(1.5, -9.4, 8.8, -4.8);
+            c.lineTo(0.2, 3.4);
+            c.closePath();
+            c.fill();
+            c.strokeStyle = 'rgba(205, 195, 185, 0.32)';
+            c.lineWidth = 0.7;
+            c.beginPath();
+            c.moveTo(-16.2, -3.4);
+            c.quadraticCurveTo(-8.4, -8.8, -0.4, -9.6);
+            c.quadraticCurveTo(8.2, -8.2, 16.0, -2.0);
+            c.stroke();
+          } else if (item.id === 'davy_jones') {
+            // Market önizlemesi: Davy Jones yosunlu ve kabuklu korsan şapkası
+            c.translate(0, 1);
+            const djBody = c.createLinearGradient(0, -13, 0, 4);
+            djBody.addColorStop(0, '#5a524c');
+            djBody.addColorStop(0.5, '#352f2b');
+            djBody.addColorStop(1, '#1a1715');
+            c.fillStyle = djBody;
+            c.strokeStyle = '#12100e';
+            c.lineWidth = 1.05;
+            c.beginPath();
+            c.moveTo(-16.8, -3.8);
+            c.quadraticCurveTo(-11.5, -12.6, -2.5, -11.8);
+            c.quadraticCurveTo(2.5, -13.2, 11.2, -12.4);
+            c.quadraticCurveTo(16.8, -7.5, 16.4, -1.2);
+            c.quadraticCurveTo(12.2, 3.4, 5.2, 2.8);
+            c.lineTo(0, 4.0);
+            c.lineTo(-5.2, 2.8);
+            c.quadraticCurveTo(-12.2, 3.0, -16.8, -3.8);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.fillStyle = '#5c6b4d';
+            c.beginPath();
+            c.arc(-7.5, -7.5, 2.0, 0, Math.PI * 2);
+            c.arc(6.8, -8.2, 1.8, 0, Math.PI * 2);
+            c.arc(-10.5, -2.5, 1.5, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#bfb6a8';
+            c.beginPath();
+            c.arc(-3.2, -5.4, 1.2, 0, Math.PI * 2);
+            c.arc(4.2, -4.2, 1.1, 0, Math.PI * 2);
+            c.arc(9.8, -3.2, 1.2, 0, Math.PI * 2);
+            c.fill();
           }
           c.restore();
+          return;
+        }
+
+        // Lensler: Göz rengi önizlemesi
+        if (cat === 'lenses') {
+          c.save();
+          c.translate(w * 0.5, h * 0.52);
+          const col = item.color || '#1f1620';
+          // Dış göz akı
+          c.fillStyle = '#f8f9fa';
+          c.strokeStyle = 'rgba(20, 30, 48, 0.5)';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          // İris (lens rengi)
+          c.fillStyle = col;
+          c.beginPath();
+          c.arc(0, 0, 11.5, 0, Math.PI * 2);
+          c.fill();
+          // Göz bebeği
+          c.fillStyle = '#0b090a';
+          c.beginPath();
+          c.arc(0, 0, 5.2, 0, Math.PI * 2);
+          c.fill();
+          // Işık yansıması
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(-3.5, -3.8, 3.0, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.arc(3.8, 3.2, 1.4, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+          return;
+        }
+
+        // Yüz / Maskeler: İlgili maske takılı fare kafası önizlemesi
+        if (cat === 'faces') {
+          const prevFur = SaveManager.data.sourisFur;
+          const prevHat = SaveManager.data.sourisHat;
+          const prevLens = SaveManager.data.sourisLens;
+          const prevFace = SaveManager.data.sourisFace;
+          const prevScarf = SaveManager.data.sourisScarf;
+          SaveManager.data.sourisFace = item.id;
+          SaveManager.data.sourisHat = 'none';
+          SaveManager.data.sourisScarf = 'none';
+          drawMouseCharacter(c, 'souris', w * 0.44, h * 0.96, 1.18, 0, 0, true);
+          SaveManager.data.sourisFur = prevFur;
+          SaveManager.data.sourisHat = prevHat;
+          SaveManager.data.sourisLens = prevLens;
+          SaveManager.data.sourisFace = prevFace;
+          SaveManager.data.sourisScarf = prevScarf;
           return;
         }
 
@@ -6551,6 +7070,144 @@
             c.setLineDash([]);
           }
           c.restore();
+          return;
+        }
+
+        // El eşyaları (Türk Bayrağı / Zülfikar Kılıcı önizlemesi)
+        if (cat === 'hands') {
+          if (item.id === 'tr_flag') {
+            c.save();
+            c.translate(w * 0.5 - 12, h * 0.5 - 14);
+            // Direk
+            c.strokeStyle = '#6c4a2e';
+            c.lineWidth = 3;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(0, 34);
+            c.lineTo(0, 0);
+            c.stroke();
+            c.fillStyle = '#ffd43b';
+            c.beginPath();
+            c.arc(0, -1, 2.8, 0, Math.PI * 2);
+            c.fill();
+            // Kırmızı bayrak
+            c.fillStyle = '#e30a17';
+            c.strokeStyle = '#99000d';
+            c.lineWidth = 1;
+            c.fillRect(1.5, 1, 30, 20);
+            c.strokeRect(1.5, 1, 30, 20);
+            // Hilal
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            c.arc(11.5, 11, 5.2, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = '#e30a17';
+            c.beginPath();
+            c.arc(13.2, 11, 4.1, 0, Math.PI * 2);
+            c.fill();
+            // Yıldız
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            for (let si = 0; si < 5; si++) {
+              const aOuter = -Math.PI / 2 + (si * 2 * Math.PI) / 5;
+              const aInner = aOuter + Math.PI / 5;
+              const ox = 20.5 + Math.cos(aOuter) * 2.8;
+              const oy = 11 + Math.sin(aOuter) * 2.8;
+              const ix = 20.5 + Math.cos(aInner) * 1.15;
+              const iy = 11 + Math.sin(aInner) * 1.15;
+              if (si === 0) c.moveTo(ox, oy);
+              else c.lineTo(ox, oy);
+              c.lineTo(ix, iy);
+            }
+            c.closePath();
+            c.fill();
+            c.restore();
+          } else if (item.id === 'zulfikar') {
+            c.save();
+            c.translate(w * 0.5 + 14, h * 0.5 + 12);
+            c.rotate(-0.45);
+            c.scale(1.05, 1.05);
+            // Kıvrık altın topuzlu ahşap kabza
+            c.fillStyle = '#7c3f1d';
+            c.strokeStyle = '#3b1c0a';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            c.moveTo(0, -2.8);
+            c.lineTo(10, -2.8);
+            c.lineTo(10, 2.8);
+            c.lineTo(0, 2.8);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Kabza perçinleri
+            c.fillStyle = '#e2e8f0';
+            c.beginPath();
+            c.arc(3.5, 0, 0.7, 0, Math.PI * 2);
+            c.arc(7.0, 0, 0.7, 0, Math.PI * 2);
+            c.fill();
+            // Kıvrımlı pirinç/altın topuz
+            c.fillStyle = '#d4af37';
+            c.strokeStyle = '#7a5c00';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            c.moveTo(10, -2.8);
+            c.quadraticCurveTo(15.5, -2.2, 16.0, 2.2);
+            c.quadraticCurveTo(15.8, 6.2, 12.2, 6.2);
+            c.quadraticCurveTo(9.8, 6.0, 10.2, 2.8);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Altın/pirinç balçak
+            c.fillStyle = '#d4af37';
+            c.strokeStyle = '#7a5c00';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            c.moveTo(0, -9.2);
+            c.lineTo(1.8, -2.2);
+            c.lineTo(4.2, 0);
+            c.lineTo(1.8, 2.2);
+            c.lineTo(0, 9.2);
+            c.lineTo(-1.8, 2.2);
+            c.lineTo(-3.4, 0);
+            c.lineTo(-1.8, -2.2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Kavisli çift uçlu çelik namlu
+            const bladeGrad = c.createLinearGradient(-46, -8, -2, 8);
+            bladeGrad.addColorStop(0, '#f8fafc');
+            bladeGrad.addColorStop(0.5, '#cbd5e1');
+            bladeGrad.addColorStop(1, '#94a3b8');
+            c.fillStyle = bladeGrad;
+            c.strokeStyle = '#334155';
+            c.lineWidth = 0.95;
+            c.beginPath();
+            c.moveTo(-2.2, -3.2);
+            c.quadraticCurveTo(-22, -7.2, -38, -11.8);
+            c.lineTo(-46, -15.2); // üst uç
+            c.quadraticCurveTo(-38, -9.2, -34, -5.8); // orta çentik
+            c.lineTo(-44, -6.5); // alt uç
+            c.quadraticCurveTo(-22, -0.2, -2.2, 3.2);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Namlu üzeri ince siyah hat yazısı / kaligrafi
+            c.strokeStyle = 'rgba(20, 20, 24, 0.78)';
+            c.lineWidth = 0.9;
+            c.beginPath();
+            c.moveTo(-7, -0.4);
+            c.quadraticCurveTo(-15, -2.2, -24, -4.4);
+            c.moveTo(-12, -1.6);
+            c.lineTo(-13.5, -3.2);
+            c.moveTo(-19, -3.0);
+            c.lineTo(-20.2, -4.8);
+            c.stroke();
+            // Dairesel mühür
+            c.beginPath();
+            c.arc(-29, -5.8, 2.2, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
         }
       }
 
@@ -6561,7 +7218,8 @@
           { id: 'hats', el: dom.shopCatHats },
           { id: 'lenses', el: dom.shopCatLenses },
           { id: 'faces', el: dom.shopCatFaces },
-          { id: 'scarves', el: dom.shopCatScarves }
+          { id: 'scarves', el: dom.shopCatScarves },
+          { id: 'hands', el: dom.shopCatHands }
         ];
         catButtons.forEach(function (c) {
           if (c.el) c.el.classList.toggle('active', c.id === activeShopCat);
@@ -6587,6 +7245,9 @@
           } else if (activeShopCat === 'scarves') {
             owned = SaveManager.hasSourisScarf(item.id);
             equipped = SaveManager.getSourisScarf() === item.id;
+          } else if (activeShopCat === 'hands') {
+            owned = SaveManager.hasSourisHand(item.id);
+            equipped = SaveManager.getSourisHand() === item.id;
           }
 
           const card = document.createElement('div');
@@ -6622,6 +7283,7 @@
               else if (activeShopCat === 'lenses') SaveManager.setSourisLens(item.id);
               else if (activeShopCat === 'faces') SaveManager.setSourisFace(item.id);
               else if (activeShopCat === 'scarves') SaveManager.setSourisScarf(item.id);
+              else if (activeShopCat === 'hands') SaveManager.setSourisHand(item.id);
               MusicEngine.playCheese();
             } else {
               // Henüz sahip değilse sadece önizle
@@ -6640,6 +7302,7 @@
               else if (activeShopCat === 'lenses') ok = SaveManager.buySourisLens(item.id, item.price);
               else if (activeShopCat === 'faces') ok = SaveManager.buySourisFace(item.id, item.price);
               else if (activeShopCat === 'scarves') ok = SaveManager.buySourisScarf(item.id, item.price);
+              else if (activeShopCat === 'hands') ok = SaveManager.buySourisHand(item.id, item.price);
               if (ok) {
                 shopPreview[activeShopCat] = null;
                 MusicEngine.playUnlock();
@@ -6659,7 +7322,7 @@
 
       function openShopModal() {
         if (!dom.shopModal) return;
-        shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null };
+        shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null, hands: null };
         dom.shopModal.classList.remove('hidden');
         renderShop();
       }
@@ -6978,7 +7641,7 @@
           'modalAbilAthenaIceTriangleBadge', 'modalAbilAthenaEternal', 'modalAbilAthenaEternalBadge',
           'titleGrid', 'btnCloseTitleModal',
           'pauseOverlay', 'btnResume', 'btnPauseMenu',
-          'shopModal', 'shopCheeseCount', 'shopCatFurs', 'shopCatHats', 'shopCatLenses', 'shopCatFaces', 'shopCatScarves',
+          'shopModal', 'shopCheeseCount', 'shopCatFurs', 'shopCatHats', 'shopCatLenses', 'shopCatFaces', 'shopCatScarves', 'shopCatHands',
           'shopPreviewCanvas', 'shopGrid', 'btnCloseShop',
           'vsModal', 'vsEntryActions', 'btnVsCreate', 'btnVsShowJoin', 'vsJoinCodeWrap', 'vsCodeInput', 'btnVsJoin',
           'vsStatus', 'vsPlayersBox', 'vsPlayersCount', 'vsPlayersList', 'vsSettingsPanel', 'vsOptDoubleJump', 'vsOptBrake',
@@ -7038,6 +7701,7 @@
         bindSafe(dom.shopCatLenses, 'click', function () { activeShopCat = 'lenses'; renderShop(); });
         bindSafe(dom.shopCatFaces, 'click', function () { activeShopCat = 'faces'; renderShop(); });
         bindSafe(dom.shopCatScarves, 'click', function () { activeShopCat = 'scarves'; renderShop(); });
+        bindSafe(dom.shopCatHands, 'click', function () { activeShopCat = 'hands'; renderShop(); });
         bindSafe(dom.btnCloseShop, 'click', function () { if (dom.shopModal) dom.shopModal.classList.add('hidden'); });
 
         bindSafe(dom.btnStartRun, 'click', function () {
@@ -7146,7 +7810,7 @@
           }
           window.VsManager.broadcastMatchStart();
           if (dom.vsModal) dom.vsModal.classList.add('hidden');
-          startGame(state.selectedChar);
+          window.startVsWithCountdown(state.selectedChar);
         });
         bindSafe(dom.btnVsLeave, 'click', function () {
           if (window.VsManager && window.VsManager.active) window.VsManager.leaveRoom();
