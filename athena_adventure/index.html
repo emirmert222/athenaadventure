@@ -2072,6 +2072,37 @@
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
       color: #ffe4e6;
       text-align: center;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(244, 63, 94, 0.72) rgba(10, 6, 10, 0.85);
+    }
+    .cinema-room-panel::-webkit-scrollbar {
+      width: 10px;
+    }
+    .cinema-room-panel::-webkit-scrollbar-track {
+      background: #14060a;
+      border-radius: 999px;
+      margin: 18px 0;
+    }
+    .cinema-room-panel::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #fb7185, #be123c);
+      border-radius: 999px;
+      border: 2px solid #14060a;
+    }
+    .cinema-room-panel::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #fda4af, #f43f5e);
+    }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel {
+      scrollbar-color: #1c1c20 #000000;
+    }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb {
+      background: #1c1c20;
+      border-color: #000000;
+    }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb:hover {
+      background: #2c2c32;
     }
     #cinemaRoomModal.cinema-dark-bg .cinema-room-panel {
       background: #050507;
@@ -2266,6 +2297,38 @@
       display: block;
       background: #000000;
       object-fit: contain;
+    }
+    .cinema-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      cursor: default;
+    }
+    .cinema-tools {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 3;
+      display: flex;
+      gap: 6px;
+    }
+    .cinema-tools button {
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .cinema-tools button:hover {
+      background: rgba(244, 63, 94, 0.75);
+    }
+    .cinema-screen-frame:fullscreen {
+      max-height: none;
+      border: 0;
+      border-radius: 0;
     }
     .cinema-screen-empty {
       display: flex;
@@ -4018,6 +4081,10 @@
         playRamp: function () { this.sfx(420, 840, 0.18, 'triangle', 0.13, 0); },
         playHit: function () { this.sfx(180, 48, 0.3, 'sawtooth', 0.2, 0); },
         playLock: function () { this.sfx(240, 180, 0.12, 'square', 0.08, 0); },
+        playNotif: function () {
+          this.sfx(880, 1046, 0.09, 'sine', 0.11, 0);
+          this.sfx(1174, 1318, 0.13, 'sine', 0.1, 0.07);
+        },
         playUnlock: function () {
           this.sfx(523, 659, 0.16, 'triangle', 0.16, 0);
           this.sfx(659, 784, 0.16, 'triangle', 0.16, 0.11);
@@ -8526,6 +8593,9 @@
           } catch (e) {}
         };
         window.showToast = showToast;
+        window.playNotifSound = function () {
+          try { MusicEngine.playNotif(); } catch (e) {}
+        };
         window.getCurrentTitleInfo = getCurrentTitleInfo;
         window.getTitleTierClass = getTitleTierClass;
         window.drawMouseCharacterRef = drawMouseCharacter;
@@ -8557,7 +8627,7 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     // Firestore yalnızca eski hesaplardan tek seferlik otomatik veri aktarımı (migration) için kullanılır
     import { initializeFirestore, setLogLevel, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-    import { getDatabase, ref, onValue, push, set, update, remove, get, onDisconnect } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, onValue, push, set, update, remove, get, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     try {
       setLogLevel('silent');
@@ -9599,6 +9669,51 @@
         let lastMusicChatId = '';
         let serverTimeOffset = 0;
         let musicElapsedTimer = null;
+        let musicYtInstance = null;
+        let musicEndedHandledKey = '';
+
+        function destroyMusicYtPlayer() {
+          if (musicYtInstance) {
+            try { musicYtInstance.destroy(); } catch (e) {}
+            musicYtInstance = null;
+          }
+        }
+
+        async function handleMusicTrackEnded(syncKey, expectedEmbedUrl, expectedUpdatedAt) {
+          if (!activeMusicRoomCode || !syncKey || musicEndedHandledKey === syncKey) return;
+          musicEndedHandledKey = syncKey;
+          const seatDelay = Math.max(0, mySeatIndex) * 200;
+          window.setTimeout(async () => {
+            if (!activeMusicRoomCode || lastSpotifyEmbedUrl !== syncKey) return;
+            try {
+              const roomSnap = await get(ref(rtdb, MUSIC_ROOM_PATH));
+              const roomVal = roomSnap.val() || {};
+              const curMusic = roomVal.music;
+              if (!curMusic || curMusic.embedUrl !== expectedEmbedUrl || Number(curMusic.updatedAt) !== Number(expectedUpdatedAt)) {
+                return;
+              }
+              const rawQ = roomVal.queue;
+              const qList = Array.isArray(rawQ)
+                ? rawQ.filter(Boolean)
+                : (rawQ && typeof rawQ === 'object' ? Object.values(rawQ).filter(Boolean) : []);
+              qList.sort((a, b) => (Number(a.addedAt) || 0) - (Number(b.addedAt) || 0));
+
+              if (qList.length > 0) {
+                const nextTrack = qList[0];
+                const restQueue = qList.slice(1);
+                await set(ref(rtdb, MUSIC_ROOM_PATH + '/music'), {
+                  embedUrl: nextTrack.embedUrl,
+                  title: nextTrack.title,
+                  byName: nextTrack.byName,
+                  updatedAt: getSyncedNow()
+                });
+                await set(ref(rtdb, MUSIC_ROOM_PATH + '/queue'), restQueue.length > 0 ? restQueue : null);
+              } else {
+                await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music'));
+              }
+            } catch (e) {}
+          }, seatDelay);
+        }
 
         try {
           onValue(ref(rtdb, '.info/serverTimeOffset'), (snap) => {
@@ -9784,20 +9899,17 @@
             const syncKey = baseEmbedUrl + '|' + startedAt + '|' + trackTitle;
             if (lastSpotifyEmbedUrl !== syncKey) {
               lastSpotifyEmbedUrl = syncKey;
+              destroyMusicYtPlayer();
               let finalSrc = baseEmbedUrl
                 .replace('www.youtube.com/embed/', 'www.youtube-nocookie.com/embed/')
                 .replace(/[?&](?:start|t)=\d+/g, '')
                 .replace('&enablejsapi=1', '')
                 .replace('&modestbranding=1', '');
               const watchMatch = finalSrc.match(/embed\/([a-zA-Z0-9_-]{11})/);
-              const watchBase = watchMatch ? ('https://www.youtube.com/watch?v=' + watchMatch[1]) : 'https://www.youtube.com';
+              const videoId = watchMatch ? watchMatch[1] : '';
+              const watchBase = videoId ? ('https://www.youtube.com/watch?v=' + videoId) : 'https://www.youtube.com';
               const watchUrl = elapsedBucket > 0 ? (watchBase + '&t=' + elapsedBucket + 's') : watchBase;
-              if (startedAt > 0 && finalSrc.includes('/embed/')) {
-                const elapsedSec = Math.max(0, Math.floor((getSyncedNow() - startedAt) / 1000));
-                if (elapsedSec > 0) {
-                  finalSrc += (finalSrc.includes('?') ? '&' : '?') + 'start=' + elapsedSec;
-                }
-              }
+              const elapsedSec = startedAt > 0 ? Math.max(0, Math.floor((getSyncedNow() - startedAt) / 1000)) : 0;
               const safeTitle = trackTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
               const mm = String(Math.floor(elapsedBucket / 60)).padStart(2, '0');
               const ss = String(elapsedBucket % 60).padStart(2, '0');
@@ -9811,8 +9923,43 @@
                 '</div>' +
                 '</div>' +
                 '<a id="musicLiveWatchLink" href="' + watchUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#f3e8ff;font-size:0.74rem;font-weight:800;text-decoration:none;flex-shrink:0;">YouTube\'da Aç ↗</a>' +
-                '<iframe src="' + finalSrc + '" width="1" height="1" style="position:absolute;width:1px;height:1px;opacity:0.001;pointer-events:none;border:0;" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" loading="eager"></iframe>' +
+                '<div id="musicYtPlayerHost" style="position:absolute;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;"></div>' +
                 '</div>';
+              if (videoId) {
+                const hostEl = document.getElementById('musicYtPlayerHost');
+                if (hostEl) {
+                  loadYouTubeApi().then(() => {
+                    if (lastSpotifyEmbedUrl !== syncKey || !hostEl.isConnected) return;
+                    const yt = new window.YT.Player(hostEl, {
+                      videoId: videoId,
+                      width: '1',
+                      height: '1',
+                      playerVars: {
+                        autoplay: 1,
+                        controls: 0,
+                        rel: 0,
+                        playsinline: 1,
+                        start: elapsedSec > 0 ? elapsedSec : 0
+                      },
+                      events: {
+                        onReady: () => {
+                          if (lastSpotifyEmbedUrl !== syncKey) {
+                            try { yt.destroy(); } catch (e) {}
+                            return;
+                          }
+                          musicYtInstance = yt;
+                          if (typeof yt.playVideo === 'function') yt.playVideo();
+                        },
+                        onStateChange: (ev) => {
+                          if (ev && ev.data === 0) {
+                            handleMusicTrackEnded(syncKey, baseEmbedUrl, startedAt);
+                          }
+                        }
+                      }
+                    });
+                  });
+                }
+              }
               if (musicElapsedTimer) window.clearInterval(musicElapsedTimer);
               musicElapsedTimer = window.setInterval(() => {
                 if (!currentMusicObj || !startedAt) return;
@@ -9826,11 +9973,13 @@
               }, 1000);
             }
           } else {
+            destroyMusicYtPlayer();
             if (musicElapsedTimer) {
               window.clearInterval(musicElapsedTimer);
               musicElapsedTimer = null;
             }
             lastSpotifyEmbedUrl = '';
+            musicEndedHandledKey = '';
             elNowPlaying.textContent = 'Şu an çalan müzik yok.';
             btnStopSpotify.classList.add('hidden');
             elSpotifyWrap.classList.add('hidden');
@@ -9839,6 +9988,7 @@
         }
 
         async function leaveMusicRoom() {
+          destroyMusicYtPlayer();
           if (typeof unsubMusicRoom === 'function') {
             try { unsubMusicRoom(); } catch (e) {}
             unsubMusicRoom = null;
@@ -9864,6 +10014,7 @@
             musicElapsedTimer = null;
           }
           lastSpotifyEmbedUrl = '';
+          musicEndedHandledKey = '';
           currentMusicObj = null;
           currentMusicQueue = [];
           renderMusicQueue([]);
@@ -10106,6 +10257,29 @@
             await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music')).catch(() => {});
           });
         }
+        if (elMusicChatForm) {
+          elMusicChatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!inpMusicChat || !activeMusicRoomCode) return;
+            const txt = inpMusicChat.value.trim().slice(0, 60);
+            if (!txt) return;
+            const name = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+            const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const pathForDel = MUSIC_ROOM_PATH;
+            lastMusicChatId = id;
+            pushMusicChatMessage(name, txt, id);
+            inpMusicChat.value = '';
+            try {
+              await update(ref(rtdb, pathForDel), { lastChat: { id, name, text: txt, updatedAt: Date.now() } });
+              window.setTimeout(() => {
+                get(ref(rtdb, pathForDel + '/lastChat')).then((snap) => {
+                  const cur = snap.val();
+                  if (cur && cur.id === id) remove(ref(rtdb, pathForDel + '/lastChat')).catch(() => {});
+                }).catch(() => {});
+              }, 3000);
+            } catch (err) {}
+          });
+        }
 
         // ===================================================================
         // SİNEMA ODASI — 2 SANDALYE (SOL & SAĞ), CANLI YOUTUBE & DURDUR/DEVAM
@@ -10263,6 +10437,267 @@
           return Math.max(0, base + elapsed);
         }
 
+        let cinemaPlayer = null;
+        let cinemaSyncTimer = null;
+        let cinemaPlayTries = 0;
+        let cinemaLastSeek = 0;
+        let cinemaMsgOff = null;
+        let cinemaYtInstance = null;
+
+        function syncCinemaPlayer(forceSeek) {
+          const v = currentCinemaVideo;
+          const pl = cinemaPlayer;
+          if (!v || !pl) return;
+          const target = computeCinemaCurrentPos(v);
+          const dur = pl.duration();
+          if (dur > 0 && target >= dur - 0.5) return;
+
+          if (v.isPlaying === false) {
+            cinemaPlayTries = 0;
+            cinemaLastSeek = 0;
+            if (pl.playing()) pl.pause();
+            if (Math.abs(pl.time() - target) > 0.6) {
+              pl.seek(target);
+              pl.pause();
+            }
+            return;
+          }
+
+          if (pl.busy()) return;
+          const drift = Math.abs(pl.time() - target);
+          if ((forceSeek && drift > 0.8) || (drift > 2.2 && Date.now() - cinemaLastSeek > 6000)) {
+            cinemaLastSeek = Date.now();
+            pl.seek(target);
+          }
+          if (pl.playing()) {
+            cinemaPlayTries = 0;
+            return;
+          }
+          // Tarayıcı sesli otomatik oynatmayı engellerse sessiz başlatır; kullanıcı sağ alttan sesi açabilir
+          if (++cinemaPlayTries > 2 && !pl.muted()) pl.mute(true);
+          pl.play();
+        }
+
+        function stopCinemaSync() {
+          if (cinemaSyncTimer) {
+            window.clearInterval(cinemaSyncTimer);
+            cinemaSyncTimer = null;
+          }
+          if (cinemaMsgOff) {
+            try { cinemaMsgOff(); } catch (e) {}
+            cinemaMsgOff = null;
+          }
+          if (cinemaYtInstance) {
+            try { cinemaYtInstance.destroy(); } catch (e) {}
+            cinemaYtInstance = null;
+          }
+          cinemaPlayer = null;
+          cinemaPlayTries = 0;
+          cinemaLastSeek = 0;
+        }
+
+        function attachCinemaOverlayTools(player) {
+          const shield = document.createElement('div');
+          shield.className = 'cinema-shield';
+          const tools = document.createElement('div');
+          tools.className = 'cinema-tools';
+
+          let updateSoundLabel = () => {};
+          if (player && typeof player.muted === 'function' && typeof player.mute === 'function') {
+            const soundBtn = document.createElement('button');
+            soundBtn.type = 'button';
+            updateSoundLabel = () => {
+              soundBtn.textContent = player.muted() ? '🔇 Sesi Aç' : '🔊 Ses';
+            };
+            soundBtn.addEventListener('click', () => {
+              player.mute(!player.muted());
+              window.setTimeout(updateSoundLabel, 120);
+            });
+            tools.appendChild(soundBtn);
+            updateSoundLabel();
+          }
+
+          const fullBtn = document.createElement('button');
+          fullBtn.type = 'button';
+          fullBtn.textContent = '⛶ Tam Ekran';
+          fullBtn.addEventListener('click', () => {
+            try {
+              if (document.fullscreenElement) document.exitFullscreen();
+              else if (elCinemaScreenWrap && elCinemaScreenWrap.requestFullscreen) elCinemaScreenWrap.requestFullscreen();
+            } catch (e) {}
+          });
+          tools.appendChild(fullBtn);
+
+          elCinemaScreenWrap.appendChild(shield);
+          elCinemaScreenWrap.appendChild(tools);
+          return updateSoundLabel;
+        }
+
+        function attachCinemaPlayer(player) {
+          cinemaPlayer = player;
+          const updateSoundLabel = attachCinemaOverlayTools(player);
+          if (cinemaSyncTimer) window.clearInterval(cinemaSyncTimer);
+          cinemaSyncTimer = window.setInterval(() => {
+            syncCinemaPlayer(false);
+            updateSoundLabel();
+          }, 1000);
+          syncCinemaPlayer(true);
+        }
+
+        function loadYouTubeApi() {
+          if (window.YT && window.YT.Player) return Promise.resolve();
+          if (!window._ytApiPromise) {
+            window._ytApiPromise = new Promise((resolve) => {
+              const prevReady = window.onYouTubeIframeAPIReady;
+              window.onYouTubeIframeAPIReady = () => {
+                if (typeof prevReady === 'function') {
+                  try { prevReady(); } catch (e) {}
+                }
+                resolve();
+              };
+              const tag = document.createElement('script');
+              tag.src = 'https://www.youtube.com/iframe_api';
+              tag.onerror = () => {
+                window._ytApiPromise = null;
+                if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🔴 YouTube oynatıcısı yüklenemedi.';
+              };
+              document.head.appendChild(tag);
+            });
+          }
+          return window._ytApiPromise;
+        }
+
+        function createYouTubeSync(videoId, key) {
+          const host = document.createElement('div');
+          host.style.cssText = 'width:100%;height:100%;';
+          elCinemaScreenWrap.appendChild(host);
+          const initPos = Math.floor(computeCinemaCurrentPos(currentCinemaVideo));
+          loadYouTubeApi().then(() => {
+            if (renderedCinemaSyncKey !== key || !host.isConnected) return;
+            const yt = new window.YT.Player(host, {
+              videoId: videoId,
+              width: '100%',
+              height: '100%',
+              playerVars: {
+                controls: 0,
+                disablekb: 1,
+                fs: 0,
+                rel: 0,
+                modestbranding: 1,
+                playsinline: 1,
+                start: initPos > 0 ? initPos : 0
+              },
+              events: {
+                onError: (e) => {
+                  if (elCinemaNowPlaying) {
+                    elCinemaNowPlaying.textContent = '🔴 YouTube bu videoyu yerleştirmeye kapattı (hata ' + e.data + '). "↗ Yeni Sekmede Aç" kullanabilirsin.';
+                  }
+                },
+                onReady: () => {
+                  if (renderedCinemaSyncKey !== key) {
+                    try { yt.destroy(); } catch (e) {}
+                    return;
+                  }
+                  cinemaYtInstance = yt;
+                  attachCinemaPlayer({
+                    time: () => (typeof yt.getCurrentTime === 'function' ? (yt.getCurrentTime() || 0) : 0),
+                    duration: () => (typeof yt.getDuration === 'function' ? (yt.getDuration() || 0) : 0),
+                    seek: (t) => { if (typeof yt.seekTo === 'function') yt.seekTo(t, true); },
+                    play: () => { if (typeof yt.playVideo === 'function') yt.playVideo(); },
+                    pause: () => { if (typeof yt.pauseVideo === 'function') yt.pauseVideo(); },
+                    playing: () => (typeof yt.getPlayerState === 'function' && yt.getPlayerState() === 1),
+                    busy: () => (typeof yt.getPlayerState === 'function' && yt.getPlayerState() === 3),
+                    muted: () => (typeof yt.isMuted === 'function' ? yt.isMuted() : false),
+                    mute: (m) => { if (m) yt.mute(); else yt.unMute(); }
+                  });
+                }
+              }
+            });
+          });
+        }
+
+        function createMessageSync(kind, videoId) {
+          const isOk = kind === 'okru';
+          const v = currentCinemaVideo;
+          const start = Math.floor(computeCinemaCurrentPos(v));
+          const auto = v && v.isPlaying !== false ? '1' : '0';
+          const ifr = document.createElement('iframe');
+          ifr.allow = 'autoplay; encrypted-media; fullscreen';
+          ifr.referrerPolicy = 'strict-origin-when-cross-origin';
+          ifr.src = isOk
+            ? String(videoId).split('?')[0] + '?autoplay=' + auto + '&fromTime=' + start
+            : 'https://player.vimeo.com/video/' + encodeURIComponent(videoId) + '?controls=0&keyboard=0&autoplay=' + auto + '#t=' + start + 's';
+          const origin = new URL(ifr.src).origin;
+          let time = start;
+          let at = Date.now();
+          let duration = 0;
+          let playing = false;
+          let started = false;
+          let muted = false;
+          const loadedAt = Date.now();
+
+          const post = (msg) => {
+            if (ifr.contentWindow) ifr.contentWindow.postMessage(isOk ? msg : JSON.stringify(msg), origin);
+          };
+          const now = () => time + (playing ? (Date.now() - at) / 1000 : 0);
+          const setPlaying = (on) => {
+            time = now();
+            at = Date.now();
+            playing = on;
+            if (on) started = true;
+          };
+          const onMessage = (e) => {
+            if (e.source !== ifr.contentWindow) return;
+            let d = e.data;
+            if (typeof d === 'string') {
+              try { d = JSON.parse(d); } catch (err) { return; }
+            }
+            if (!d || !d.event) return;
+            if (d.event === 'ready' && !isOk) {
+              ['play', 'pause', 'timeupdate'].forEach((n) => post({ method: 'addEventListener', value: n }));
+            }
+            if (d.event === 'started' || d.event === 'resumed' || d.event === 'play') {
+              setPlaying(true);
+              syncCinemaPlayer(false);
+            }
+            if (d.event === 'paused' || d.event === 'pause' || d.event === 'ended') {
+              setPlaying(false);
+            }
+            if (d.event === 'timeupdate') {
+              const info = isOk ? d : (d.data || {});
+              const t = Number(isOk ? info.time : info.seconds);
+              if (Number.isFinite(t)) {
+                time = t;
+                at = Date.now();
+                started = true;
+              }
+              duration = Number(info.duration) || duration;
+            }
+          };
+
+          window.addEventListener('message', onMessage);
+          elCinemaScreenWrap.appendChild(ifr);
+          attachCinemaPlayer({
+            time: now,
+            duration: () => duration,
+            seek: (t) => {
+              time = t;
+              at = Date.now();
+              post(isOk ? { action: 'seek', time: t } : { method: 'setCurrentTime', value: t });
+            },
+            play: () => post(isOk ? { action: 'play' } : { method: 'play' }),
+            pause: () => post(isOk ? { action: 'pause' } : { method: 'pause' }),
+            playing: () => playing,
+            busy: () => !started && (Date.now() - loadedAt < 7000),
+            muted: () => muted,
+            mute: (m) => {
+              muted = m;
+              post(isOk ? { action: m ? 'mute' : 'unmute' } : { method: 'setMuted', value: m });
+            }
+          });
+          cinemaMsgOff = () => window.removeEventListener('message', onMessage);
+        }
+
         function renderCinemaChat() {
           if (!elCinemaChatMessages) return;
           elCinemaChatMessages.innerHTML = '';
@@ -10383,6 +10818,7 @@
           if (!currentCinemaVideo) {
             if (elCinemaModal) elCinemaModal.classList.remove('cinema-lights-off');
             renderedCinemaSyncKey = '';
+            stopCinemaSync();
             elCinemaNowPlaying.textContent = 'Şu an oynayan video yok.';
             elCinemaScreenWrap.innerHTML =
               '<div class="cinema-screen-empty">' +
@@ -10430,66 +10866,70 @@
           if (btnCinemaOpenExternal) btnCinemaOpenExternal.classList.remove('hidden');
           if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.remove('hidden');
 
-          // Direkt MP4/WebM/OGG videolarında HTML5 <video> ile kesintisiz canlı senkronizasyon
-          if (provider === 'direct') {
-            const directKey = 'direct|' + vid;
-            let videoEl = document.getElementById('cinemaDirectVideo');
-            if (!videoEl || renderedCinemaSyncKey !== directKey) {
-              renderedCinemaSyncKey = directKey;
+          // YouTube, Direkt Video, Vimeo ve OK.ru: Tam canlı senkronizasyon + ekran tıklama kilidi
+          const isOkru = provider === 'iframe' && vid.indexOf('https://ok.ru/videoembed/') === 0;
+          if (provider === 'direct' || provider === 'youtube' || provider === 'vimeo' || isOkru) {
+            const key = provider + '|' + vid;
+            if (renderedCinemaSyncKey !== key) {
+              stopCinemaSync();
+              renderedCinemaSyncKey = key;
               elCinemaScreenWrap.innerHTML = '';
-              videoEl = document.createElement('video');
-              videoEl.id = 'cinemaDirectVideo';
-              videoEl.src = vid;
-              videoEl.controls = true;
-              videoEl.playsInline = true;
-              videoEl.preload = 'auto';
-              videoEl.addEventListener('loadedmetadata', () => {
-                try {
-                  const target = computeCinemaCurrentPos(currentCinemaVideo);
-                  if (Number.isFinite(target) && target > 0) videoEl.currentTime = target;
-                  if (currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
+              if (provider === 'youtube') {
+                createYouTubeSync(vid, key);
+              } else if (provider === 'vimeo' || isOkru) {
+                createMessageSync(isOkru ? 'okru' : 'vimeo', vid);
+              } else {
+                const videoEl = document.createElement('video');
+                videoEl.id = 'cinemaDirectVideo';
+                videoEl.src = vid;
+                videoEl.controls = false;
+                videoEl.playsInline = true;
+                videoEl.preload = 'auto';
+                videoEl.disablePictureInPicture = true;
+                videoEl.addEventListener('loadedmetadata', () => syncCinemaPlayer(true));
+                elCinemaScreenWrap.appendChild(videoEl);
+                attachCinemaPlayer({
+                  time: () => videoEl.currentTime || 0,
+                  duration: () => (Number.isFinite(videoEl.duration) ? videoEl.duration : 0),
+                  seek: (t) => { if (videoEl.readyState >= 1) videoEl.currentTime = t; },
+                  play: () => {
                     const p = videoEl.play();
                     if (p && typeof p.catch === 'function') p.catch(() => {});
-                  }
-                } catch (e) {}
-              });
-              elCinemaScreenWrap.appendChild(videoEl);
+                  },
+                  pause: () => videoEl.pause(),
+                  playing: () => !videoEl.paused,
+                  busy: () => videoEl.seeking || videoEl.readyState < 1,
+                  muted: () => videoEl.muted,
+                  mute: (m) => { videoEl.muted = m; }
+                });
+              }
             } else {
-              try {
-                const target = computeCinemaCurrentPos(currentCinemaVideo);
-                if (Number.isFinite(target) && Math.abs((videoEl.currentTime || 0) - target) > 1.5) {
-                  videoEl.currentTime = target;
-                }
-                if (isPlaying) {
-                  const p = videoEl.play();
-                  if (p && typeof p.catch === 'function') p.catch(() => {});
-                } else {
-                  videoEl.pause();
-                }
-              } catch (e) {}
+              syncCinemaPlayer(true);
             }
             return;
           }
 
-          // YouTube / Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe
+          // Dailymotion / Google Drive / Genel Iframe: Durdurulunca herkeste kesin durur, oynarken ekran tıklaması kilitlidir
           const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
           if (renderedCinemaSyncKey !== syncKey) {
+            stopCinemaSync();
             renderedCinemaSyncKey = syncKey;
+            elCinemaScreenWrap.innerHTML = '';
+            if (!isPlaying) {
+              elCinemaScreenWrap.innerHTML =
+                '<div class="cinema-screen-empty">' +
+                '<div style="font-size:2.4rem;">⏸</div>' +
+                '<div>Video duraklatıldı (' + formatCinemaTime(pos) + '). Devam etmek için alttaki "▶ Devam Et" butonuna bas!</div>' +
+                '</div>';
+              return;
+            }
             let src = '';
-            if (provider === 'youtube') {
-              const startParam = pos > 0 ? ('&start=' + pos) : '';
-              src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(vid) +
-                '?autoplay=' + (isPlaying ? '1' : '0') + '&rel=0&playsinline=1' + startParam;
-            } else if (provider === 'dailymotion') {
+            if (provider === 'dailymotion') {
               src = 'https://geo.dailymotion.com/player.html?video=' + encodeURIComponent(vid) +
-                '&autoplay=' + (isPlaying ? 'true' : 'false') + (pos > 0 ? ('&startTime=' + pos) : '');
-            } else if (provider === 'vimeo') {
-              src = 'https://player.vimeo.com/video/' + encodeURIComponent(vid) +
-                '?autoplay=' + (isPlaying ? '1' : '0') + (pos > 0 ? ('#t=' + pos + 's') : '');
+                '&autoplay=true' + (pos > 0 ? ('&startTime=' + pos) : '');
             } else {
               src = vid;
             }
-            elCinemaScreenWrap.innerHTML = '';
             const ifr = document.createElement('iframe');
             ifr.id = 'cinemaYoutubeIframe';
             ifr.src = src;
@@ -10497,10 +10937,12 @@
             ifr.allowFullscreen = true;
             ifr.referrerPolicy = 'strict-origin-when-cross-origin';
             elCinemaScreenWrap.appendChild(ifr);
+            attachCinemaOverlayTools(null);
           }
         }
 
         async function leaveCinemaRoom() {
+          stopCinemaSync();
           if (cinemaElapsedTimer) {
             window.clearInterval(cinemaElapsedTimer);
             cinemaElapsedTimer = null;
@@ -10777,9 +11219,9 @@
         if (btnCinemaPause) {
           btnCinemaPause.addEventListener('click', async () => {
             if (!activeCinemaRoomCode || !currentCinemaVideo || !currentCinemaVideo.videoId) return;
-            const directEl = document.getElementById('cinemaDirectVideo');
-            const currentPos = (currentCinemaVideo.provider === 'direct' && directEl && Number.isFinite(directEl.currentTime))
-              ? directEl.currentTime
+            const liveFromPlayer = cinemaPlayer && typeof cinemaPlayer.time === 'function' ? cinemaPlayer.time() : NaN;
+            const currentPos = (Number.isFinite(liveFromPlayer) && liveFromPlayer > 0)
+              ? liveFromPlayer
               : computeCinemaCurrentPos(currentCinemaVideo);
             const byName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             try {
@@ -11018,6 +11460,59 @@
           stopUnoTurnTimer();
           updateUnoTurnTimer();
           unoTurnInterval = window.setInterval(updateUnoTurnTimer, 400);
+        }
+
+        function createUnoDeck(noAction) {
+          const deck = [];
+          const add = (color, value, kind) => deck.push({ color, value, kind });
+          ['red', 'blue', 'green', 'yellow'].forEach((color) => {
+            add(color, '0', 'number');
+            for (let n = 1; n <= 9; n++) {
+              add(color, String(n), 'number');
+              add(color, String(n), 'number');
+            }
+            if (!noAction) {
+              ['skip', 'reverse', '+2'].forEach((v) => {
+                add(color, v, 'action');
+                add(color, v, 'action');
+              });
+            }
+          });
+          for (let i = 0; i < 4; i++) {
+            add('wild', 'wild', 'wild');
+            if (!noAction) add('wild', '+4', 'wild');
+          }
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = deck[i];
+            deck[i] = deck[j];
+            deck[j] = t;
+          }
+          return deck;
+        }
+
+        function canPlayUnoCard(card, game) {
+          if (!card || !game) return false;
+          if (card.color === 'wild') return true;
+          const top = game.topCard || {};
+          if (card.color === game.activeColor || card.value === top.value) return true;
+          return !!(game.rules && game.rules.hell && card.kind === 'action' && top.kind === 'action');
+        }
+
+        function renderUnoCardEl(card, playable) {
+          const c = card || { color: 'wild', value: '?' };
+          const labels = { skip: '⊘', reverse: '⇄', wild: '★' };
+          const text = labels[c.value] || c.value;
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'uno-card ' + c.color + (playable ? '' : ' unplayable');
+          const mini = document.createElement('span');
+          mini.className = 'uno-card-mini';
+          mini.textContent = text;
+          const main = document.createElement('span');
+          main.textContent = text;
+          el.append(mini, main);
+          return el;
         }
 
         async function unoDrawAndPass(count, toastMsg) {
@@ -11605,6 +12100,8 @@
         let unsubSocialGrantedTitles = null;
         let unsubActiveDm = null;
         let activeDmPresenceSet = new Set();
+        let notifsInitialLoaded = false;
+        let seenNotifStamps = {};
 
         function isCurrentUserAdmin() {
           if (!window.SaveManager) return false;
@@ -11638,6 +12135,19 @@
           return !!(p && p.online === true);
         }
 
+        function formatLastSeen(ts) {
+          const n = Number(ts);
+          if (!n || !Number.isFinite(n) || n <= 0) return '';
+          const d = new Date(n);
+          if (isNaN(d.getTime())) return '';
+          const dd = String(d.getDate()).padStart(2, '0');
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const yyyy = d.getFullYear();
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mi = String(d.getMinutes()).padStart(2, '0');
+          return dd + '/' + mm + '/' + yyyy + ' ' + hh + ':' + mi;
+        }
+
         function getFriendRoomInfo(uid) {
           const p = socialPresence && socialPresence[uid];
           if (!p || p.online !== true || !p.roomType || !p.roomCode) return null;
@@ -11669,7 +12179,7 @@
             update(myPresRef, payload).catch(() => {});
           });
           try {
-            onDisconnect(myPresRef).set({ online: false, lastSeen: Date.now(), roomType: null, roomCode: null });
+            onDisconnect(myPresRef).set({ online: false, lastSeen: serverTimestamp(), roomType: null, roomCode: null });
           } catch (e) {}
         }
 
@@ -11748,7 +12258,11 @@
               nm.addEventListener('click', () => openCafeUserProfile(fr.uid, fr.name || 'Oyuncu'));
               const sub = document.createElement('div');
               sub.className = 'friends-item-sub';
-              const statusText = online ? (roomInfo ? roomInfo.label : 'Boşta') : 'Çevrimdışı';
+              const pres = socialPresence && socialPresence[fr.uid];
+              const lastSeenStr = (!online && pres && pres.lastSeen) ? formatLastSeen(pres.lastSeen) : '';
+              const statusText = online
+                ? (roomInfo ? roomInfo.label : 'Boşta')
+                : (lastSeenStr ? ('Çevrimdışı · Son görülme: ' + lastSeenStr) : 'Çevrimdışı');
               sub.textContent = (isSm ? 'Ruh İkizi · ' : '') + statusText;
               left.appendChild(nm);
               left.appendChild(sub);
@@ -12351,7 +12865,7 @@
             const initRoomType = activeMusicRoomCode ? 'music' : (activeCinemaRoomCode ? 'cinema' : (activeUnoRoomCode ? 'uno' : null));
             const initRoomCode = activeMusicRoomCode || activeCinemaRoomCode || activeUnoRoomCode || null;
             await set(myPresRef, { online: true, lastSeen: Date.now(), roomType: initRoomType, roomCode: initRoomCode });
-            onDisconnect(myPresRef).set({ online: false, lastSeen: Date.now(), roomType: null, roomCode: null });
+            onDisconnect(myPresRef).set({ online: false, lastSeen: serverTimestamp(), roomType: null, roomCode: null });
           } catch (e) {}
 
           // Arkadaşları dinle
@@ -12387,6 +12901,8 @@
           });
 
           // Bildirimleri dinle (aktif olarak o kişiyle DM ekranındaysan bildirimleri gizle/temizle)
+          notifsInitialLoaded = false;
+          seenNotifStamps = {};
           unsubSocialNotifs = onValue(ref(rtdb, SOCIAL_BASE + '/notifications/' + socialUid), (snap) => {
             const rawNotifs = snap.val() || {};
             const isFriendsOpen = !!(elFriendsModal && !elFriendsModal.classList.contains('hidden'));
@@ -12396,6 +12912,22 @@
                 remove(ref(rtdb, SOCIAL_BASE + '/notifications/' + socialUid + '/' + activeDmNotifKey)).catch(() => {});
                 delete rawNotifs[activeDmNotifKey];
               }
+            }
+            let hasNewNotif = false;
+            const nextStamps = {};
+            Object.keys(rawNotifs).forEach((k) => {
+              const item = rawNotifs[k];
+              if (!item || typeof item !== 'object') return;
+              const stamp = Number(item.createdAt) || 1;
+              nextStamps[k] = stamp;
+              if (notifsInitialLoaded && (!seenNotifStamps[k] || seenNotifStamps[k] < stamp)) {
+                hasNewNotif = true;
+              }
+            });
+            seenNotifStamps = nextStamps;
+            notifsInitialLoaded = true;
+            if (hasNewNotif && typeof window.playNotifSound === 'function') {
+              window.playNotifSound();
             }
             socialNotifs = rawNotifs;
             renderNotificationsUI();
@@ -12452,7 +12984,7 @@
           if (typeof unsubActiveDm === 'function') { try { unsubActiveDm(); } catch (e) {} unsubActiveDm = null; }
 
           if (prevUid) {
-            set(ref(rtdb, SOCIAL_BASE + '/presence/' + prevUid), { online: false, lastSeen: Date.now() }).catch(() => {});
+            set(ref(rtdb, SOCIAL_BASE + '/presence/' + prevUid), { online: false, lastSeen: getSyncedNow(), roomType: null, roomCode: null }).catch(() => {});
             activeDmPresenceSet.forEach((dmId) => {
               remove(ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/onlineMembers/' + prevUid))
                 .then(() => cleanupEmptyDmIfBothOffline(dmId))
@@ -12464,6 +12996,8 @@
           socialFriends = {};
           socialSoulmate = null;
           socialNotifs = {};
+          notifsInitialLoaded = false;
+          seenNotifStamps = {};
           socialPresence = {};
           socialDmSummaries = {};
           activeDmPartner = null;
@@ -12473,7 +13007,7 @@
         window.addEventListener('beforeunload', () => {
           if (!socialUid) return;
           const uidCopy = socialUid;
-          set(ref(rtdb, SOCIAL_BASE + '/presence/' + uidCopy), { online: false, lastSeen: Date.now() }).catch(() => {});
+          set(ref(rtdb, SOCIAL_BASE + '/presence/' + uidCopy), { online: false, lastSeen: getSyncedNow(), roomType: null, roomCode: null }).catch(() => {});
           activeDmPresenceSet.forEach((dmId) => {
             remove(ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/onlineMembers/' + uidCopy))
               .then(() => cleanupEmptyDmIfBothOffline(dmId))
