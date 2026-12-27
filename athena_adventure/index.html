@@ -1096,6 +1096,7 @@
     }
     .shop-item:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.35); }
     .shop-item.equipped { border-color: #ffe066; background: rgba(255, 224, 102, 0.12); box-shadow: 0 0 16px rgba(255, 224, 102, 0.3); }
+    .shop-item.previewing { border-color: #7dd3fc; background: rgba(125, 211, 252, 0.12); box-shadow: 0 0 14px rgba(125, 211, 252, 0.28); }
     .shop-item-thumb {
       height: 68px;
       flex: 0 0 68px;
@@ -1132,6 +1133,19 @@
       color: #ffe066;
       font-size: 0.76rem;
       font-weight: 900;
+    }
+    .shop-item-price.buyable {
+      margin-top: 2px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 224, 102, 0.16);
+      border: 1px solid rgba(255, 224, 102, 0.55);
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.08s ease;
+    }
+    .shop-item-price.buyable:hover {
+      background: rgba(255, 224, 102, 0.32);
+      transform: scale(1.05);
     }
     .shop-item.equipped .shop-item-footer { color: #ffe066; }
     .shop-close-btn {
@@ -6246,6 +6260,7 @@
       };
 
       let activeShopCat = 'furs';
+      let shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null };
 
       function drawShopPreview() {
         if (!dom.shopPreviewCanvas) return;
@@ -6255,7 +6270,14 @@
         // Market önizlemesindeki fare için canlı zıplama ve kayak salınımı animasyonu
         const py = dom.shopPreviewCanvas.height * 0.84 - Math.abs(Math.sin(state.time * 4.0)) * 7;
         const tilt = Math.sin(state.time * 4.0) * 0.06;
-        drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, py, 1.15, 0, tilt, true);
+        const previewCosmetics = {
+          fur: shopPreview.furs || SaveManager.getSourisFur(),
+          hat: shopPreview.hats || SaveManager.getSourisHat(),
+          lens: shopPreview.lenses || SaveManager.getSourisLens(),
+          face: shopPreview.faces || SaveManager.getSourisFace(),
+          scarf: shopPreview.scarves || SaveManager.getSourisScarf()
+        };
+        drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, py, 1.15, 0, tilt, true, previewCosmetics);
       }
 
       function drawShopItemThumb(thumbCanvas, cat, item) {
@@ -6563,7 +6585,8 @@
           }
 
           const card = document.createElement('div');
-          card.className = 'shop-item' + (equipped ? ' equipped' : '');
+          const isPreviewing = !owned && shopPreview[activeShopCat] === item.id;
+          card.className = 'shop-item' + (equipped ? ' equipped' : (isPreviewing ? ' previewing' : ''));
 
           const thumb = document.createElement('div');
           thumb.className = 'shop-item-thumb';
@@ -6579,7 +6602,7 @@
           const titleEl = document.createElement('div');
           titleEl.textContent = item.name;
           const priceEl = document.createElement('div');
-          priceEl.className = 'shop-item-price';
+          priceEl.className = 'shop-item-price' + (!owned ? ' buyable' : '');
           priceEl.textContent = equipped ? '✓ Takılı' : (owned ? 'Sahip' : ('🧀 ' + item.price));
           footer.appendChild(titleEl);
           footer.appendChild(priceEl);
@@ -6588,6 +6611,7 @@
           card.appendChild(footer);
           bindSafe(card, 'click', function () {
             if (owned) {
+              shopPreview[activeShopCat] = null;
               if (activeShopCat === 'furs') SaveManager.setSourisFur(item.id);
               else if (activeShopCat === 'hats') SaveManager.setSourisHat(item.id);
               else if (activeShopCat === 'lenses') SaveManager.setSourisLens(item.id);
@@ -6595,6 +6619,16 @@
               else if (activeShopCat === 'scarves') SaveManager.setSourisScarf(item.id);
               MusicEngine.playCheese();
             } else {
+              // Henüz sahip değilse sadece önizle
+              shopPreview[activeShopCat] = item.id;
+            }
+            renderShop();
+            syncSelectUI();
+          });
+
+          if (!owned) {
+            bindSafe(priceEl, 'click', function (e) {
+              e.stopPropagation();
               let ok = false;
               if (activeShopCat === 'furs') ok = SaveManager.buySourisFur(item.id, item.price);
               else if (activeShopCat === 'hats') ok = SaveManager.buySourisHat(item.id, item.price);
@@ -6602,16 +6636,17 @@
               else if (activeShopCat === 'faces') ok = SaveManager.buySourisFace(item.id, item.price);
               else if (activeShopCat === 'scarves') ok = SaveManager.buySourisScarf(item.id, item.price);
               if (ok) {
+                shopPreview[activeShopCat] = null;
                 MusicEngine.playUnlock();
                 showToast('🛍️ ' + item.name + ' satın alındı!', '', 1800);
               } else {
                 MusicEngine.playLock();
                 showToast('⚠️ Yeterli peynirin yok! (' + item.price + ' 🧀 gerekli)', '', 1800);
               }
-            }
-            renderShop();
-            syncSelectUI();
-          });
+              renderShop();
+              syncSelectUI();
+            });
+          }
           dom.shopGrid.appendChild(card);
         });
         drawShopPreview();
@@ -6619,6 +6654,7 @@
 
       function openShopModal() {
         if (!dom.shopModal) return;
+        shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null };
         dom.shopModal.classList.remove('hidden');
         renderShop();
       }
