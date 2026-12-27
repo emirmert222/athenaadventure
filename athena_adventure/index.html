@@ -1314,55 +1314,93 @@
       gap: 10px;
       align-items: flex-start;
     }
+    .cafe-msg-item.positive {
+      border: 2px solid #40c057;
+      border-radius: 12px;
+      margin: 4px 6px;
+      background: rgba(64, 192, 87, 0.1);
+      box-shadow: 0 0 12px rgba(64, 192, 87, 0.22);
+    }
     .cafe-msg-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      border: 1.5px solid rgba(255, 255, 255, 0.25);
-      background: rgba(0, 0, 0, 0.3);
-      flex-shrink: 0;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 133, 179, 0.55);
+      background: rgba(0, 0, 0, 0.35);
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-weight: 900;
-      color: #ffe066;
+      color: #ffe0f0;
+      flex-shrink: 0;
     }
     .cafe-msg-avatar img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
       display: block;
     }
     .cafe-msg-content {
       flex: 1;
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
     .cafe-msg-author-row {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 3px;
     }
     .cafe-msg-author {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 900;
+      color: #7dd3fc;
       cursor: pointer;
-      text-decoration: underline;
-      text-decoration-color: rgba(255, 255, 255, 0.25);
-      text-underline-offset: 2px;
-      transition: filter 0.12s ease, transform 0.08s ease;
     }
-    .cafe-msg-author:hover {
-      filter: brightness(1.2);
-      text-decoration-color: currentColor;
+    .cafe-vote-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
     }
+    .cafe-vote-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, transform 0.08s ease;
+    }
+    .cafe-vote-btn.up:hover { background: rgba(64, 192, 87, 0.38); border-color: #69db7c; }
+    .cafe-vote-btn.down:hover { background: rgba(255, 77, 109, 0.38); border-color: #ff6b6b; }
+    .cafe-vote-btn:active { transform: scale(0.92); }
+    .cafe-vote-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cafe-vote-score {
+      min-width: 20px;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #e9f2fc;
+    }
+    .cafe-vote-score.pos { color: #69db7c; }
+    .cafe-vote-score.neg { color: #ff8787; }
     .cafe-msg-title {
-      font-size: 0.68rem;
+      font-size: 0.78rem;
       font-weight: 800;
       color: #ffd8e8;
+      line-height: 1.1;
     }
     .cafe-msg-text {
       font-size: 0.84rem;
@@ -2096,7 +2134,11 @@
     <!-- KULLANICI PROFİLİ MODAL -->
     <div id="profileModal" class="overlay hidden">
       <div class="panel" style="max-width:520px;border-color:rgba(255,133,179,0.6)">
-        <h2 class="select-title" style="margin-bottom:10px">📊 Oyuncu Profili</h2>
+        <h2 class="select-title" style="margin-bottom:4px">📊 Oyuncu Profili</h2>
+        <div id="profileTopIdentity" style="margin-bottom:10px;line-height:1.2">
+          <div id="profileUsername" style="font-size:1.18rem;font-weight:900;color:#ffe0f0">Misafir</div>
+          <div id="profileTitleBadge" class="char-title-tag" style="font-size:0.78rem;margin-top:2px">&lt;Minik Fare&gt;</div>
+        </div>
         <div class="profile-avatar-wrap" style="flex-direction:column;gap:10px;margin:0 auto 12px;">
           <div style="display:flex;align-items:center;justify-content:center;gap:14px;">
             <div class="profile-avatar-box" id="profileAvatarPreview" style="width:104px;height:104px;border-radius:22px;border:2.5px solid rgba(255,133,179,0.85);box-shadow:0 6px 18px rgba(255,133,179,0.22);overflow:hidden;flex-shrink:0;">M</div>
@@ -2108,7 +2150,6 @@
             <button type="button" class="btn-ghost" id="btnRemoveAvatar" style="padding:5px 11px;font-size:0.72rem;color:#ffc9c9;border-color:rgba(255,107,107,0.45)">Kaldır</button>
           </div>
         </div>
-        <div id="profileUsername" style="font-size:1.15rem;font-weight:900;color:#ffe0f0;margin-bottom:2px">Misafir</div>
         <div id="profileAccountBadge" style="font-size:0.74rem;font-weight:800;color:#7dd3fc;margin-bottom:14px">Misafir Hesap</div>
 
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
@@ -6567,6 +6608,15 @@
         }
 
         if (dom.profileUsername) dom.profileUsername.textContent = username;
+        const selectedTitleForTop = isOwn ? SaveManager.getSourisSelectedTitleId() : (data.sourisSelectedTitleId || 'minik_fare');
+        if (dom.profileTitleBadge) {
+          const isAdminTop = selectedTitleForTop === 'admin' || (!isOwn && username === 'Xq_p' && selectedTitleForTop === 'admin');
+          const isModTop = selectedTitleForTop === 'moderator' || selectedTitleForTop === 'moderatör';
+          const topLabel = isAdminTop ? '<ADMİN>' : (isModTop ? '<MODERATÖR>' : (selectedTitleForTop === 'minik_fare' ? '<Minik Fare>' : ('<' + selectedTitleForTop + '>')));
+          const topTier = isAdminTop ? 'admin' : (isModTop ? 'lightning' : 'normal');
+          dom.profileTitleBadge.textContent = topLabel;
+          dom.profileTitleBadge.className = 'char-title-tag' + getTitleTierClass(topTier);
+        }
         if (dom.profileAccountBadge) {
           dom.profileAccountBadge.textContent = isOwn
             ? ((window.CloudAccount && window.CloudAccount.isLoggedIn()) ? '☁️ Bulut Hesabı Aktif' : 'Misafir Hesap')
@@ -6582,26 +6632,37 @@
         if (dom.profileBestMaliketh) dom.profileBestMaliketh.textContent = fmtTR(best.black_maliketh || 0);
 
         const earned = isOwn ? SaveManager.getSourisEarnedTitles() : (Array.isArray(data.sourisEarnedTitles) ? data.sourisEarnedTitles : ['minik_fare']);
-        if (dom.profileTitleCount) dom.profileTitleCount.textContent = String(earned.length);
+        const allEarnedTitles = earned.map(function (tid) {
+          const isAdminT = tid === 'admin';
+          const isModT = tid === 'moderator' || tid === 'moderatör';
+          return {
+            id: tid,
+            label: isAdminT ? '<ADMİN>' : (isModT ? '<MODERATÖR>' : (tid === 'minik_fare' ? '<Minik Fare>' : ('<' + tid + '>'))),
+            tier: isAdminT ? 'admin' : (isModT ? 'lightning' : 'normal'),
+            selectable: isOwn
+          };
+        });
+        if (!isOwn && username === 'Xq_p' && !allEarnedTitles.some(function (t) { return t.id === 'admin'; })) {
+          allEarnedTitles.push({ id: 'admin', label: '<ADMİN>', tier: 'admin', selectable: false });
+        }
+        if (dom.profileTitleCount) dom.profileTitleCount.textContent = String(allEarnedTitles.length);
         if (dom.profileTitlesList) {
           dom.profileTitlesList.innerHTML = '';
           const selectedTitle = isOwn ? SaveManager.getSourisSelectedTitleId() : (data.sourisSelectedTitleId || 'minik_fare');
-          earned.forEach(function (tid) {
+          allEarnedTitles.forEach(function (tObj) {
             const chip = document.createElement('button');
             chip.type = 'button';
-            const isAdminT = tid === 'admin';
-            const label = isAdminT ? '<ADMİN>' : (tid === 'minik_fare' ? '<Minik Fare>' : ('<' + tid + '>'));
-            chip.className = 'btn-ghost' + (isAdminT ? ' title-admin' : '');
+            chip.className = 'btn-ghost' + getTitleTierClass(tObj.tier);
             chip.style.padding = '4px 10px';
-            chip.style.fontSize = '0.74rem';
-            if (tid === selectedTitle) {
+            chip.style.fontSize = '0.72rem';
+            if (tObj.id === selectedTitle) {
               chip.style.borderColor = '#ffd43b';
               chip.style.background = 'rgba(255,212,59,0.2)';
             }
-            chip.textContent = label;
-            if (isOwn) {
+            chip.textContent = tObj.label;
+            if (tObj.selectable) {
               bindSafe(chip, 'click', function () {
-                SaveManager.setSourisSelectedTitleId(tid);
+                SaveManager.setSourisSelectedTitleId(tObj.id);
                 renderProfileModal();
                 syncSelectUI();
               });
@@ -6999,7 +7060,7 @@
           'btnVsStartMatch', 'btnVsLeave',
           'accountModal', 'btnCloseAccount',
           'profileModal', 'profileAvatarPreview', 'profileMousePreview', 'profileAvatarControls', 'profileAvatarInput',
-          'btnRemoveAvatar', 'profileUsername', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
+          'btnRemoveAvatar', 'profileUsername', 'profileTitleBadge', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
           'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
           'cafeModal',
           'musicRoomModal',
@@ -7289,6 +7350,269 @@
       window.onload = function () {
         SaveManager.load();
         window.SaveManager = SaveManager;
+        window.VsManager = {
+          active: false,
+          role: 'guest',
+          roomCode: '',
+          playerId: 'p_' + Math.random().toString(36).slice(2, 9),
+          players: {},
+          states: {},
+          _opEffects: {},
+          settings: { speed: 'classic', obstacleFreq: 'classic', doubleJump: false, brake: false },
+          waitingInLobby: false,
+          matchInProgress: false,
+          lastMatchStartId: '',
+          lastRoundEndId: '',
+          lastCloudChatId: '',
+          mapSeed: 0,
+          lastPayload: null,
+          _chatMessages: [],
+          setStatus: function (msg) {
+            if (dom.vsStatus) dom.vsStatus.textContent = msg || '';
+          },
+          getPlayerCount: function () {
+            return Object.keys(this.players || {}).length;
+          },
+          getAllOpponents: function () {
+            const selfId = this.playerId;
+            return Object.keys(this.states || {})
+              .filter(function (id) { return id !== selfId && this.states[id]; }, this)
+              .map(function (id) { return this.states[id]; }, this);
+          },
+          getAliveOpponents: function () {
+            return this.getAllOpponents().filter(function (op) { return op && op.alive !== false; });
+          },
+          resetOpponentEffects: function () {
+            this._opEffects = {};
+          },
+          getSmoothOpState: function (op) {
+            if (!op) return { x: 0, h: 0, ang: 0, flipAngle: 0, emoji: null, emojiTimer: 0 };
+            const id = op.id || op.name || 'op';
+            const prev = this._opEffects[id] || { x: Number(op.x) || 0, h: Number(op.h) || 0, ang: Number(op.ang) || 0, emoji: null, emojiTimer: 0, lastEmojiAt: 0 };
+            prev.x += ((Number(op.x) || 0) - prev.x) * 0.45;
+            prev.h += ((Number(op.h) || 0) - prev.h) * 0.45;
+            prev.ang += ((Number(op.ang) || 0) - prev.ang) * 0.45;
+            if (op.emoji && op.emojiAt && op.emojiAt !== prev.lastEmojiAt) {
+              prev.lastEmojiAt = op.emojiAt;
+              prev.emoji = op.emoji;
+              prev.emojiTimer = 2.0;
+            }
+            this._opEffects[id] = prev;
+            return prev;
+          },
+          renderPlayersList: function () {
+            if (!dom.vsPlayersBox || !dom.vsPlayersList || !dom.vsPlayersCount) return;
+            const list = Object.values(this.players || {}).filter(Boolean);
+            dom.vsPlayersCount.textContent = String(list.length);
+            dom.vsPlayersBox.classList.toggle('hidden', !this.active);
+            dom.vsPlayersList.innerHTML = '';
+            list.forEach(function (pl) {
+              const badge = document.createElement('span');
+              badge.style.cssText = 'padding:4px 10px;border-radius:999px;background:rgba(125,211,252,0.16);border:1px solid rgba(125,211,252,0.45);font-size:0.78rem;font-weight:800;color:#e0f2fe;';
+              badge.textContent = (pl.role === 'host' ? '👑 ' : '') + (pl.name || 'Oyuncu');
+              dom.vsPlayersList.appendChild(badge);
+            });
+          },
+          syncSettingsUI: function () {
+            const isHost = this.role === 'host';
+            if (dom.vsSettingsPanel) {
+              dom.vsSettingsPanel.classList.toggle('hidden', !this.active);
+              dom.vsSettingsPanel.querySelectorAll('.vs-speed-btn').forEach(function (btn) {
+                const rawSp = btn.getAttribute('data-speed');
+                const active = String(this.settings.speed) === String(rawSp);
+                btn.style.borderColor = active ? '#38bdf8' : '';
+                btn.style.background = active ? 'rgba(56,189,248,0.28)' : '';
+                btn.disabled = !isHost;
+              }, this);
+              dom.vsSettingsPanel.querySelectorAll('.vs-freq-btn').forEach(function (btn) {
+                const active = String(this.settings.obstacleFreq) === String(btn.getAttribute('data-freq'));
+                btn.style.borderColor = active ? '#38bdf8' : '';
+                btn.style.background = active ? 'rgba(56,189,248,0.28)' : '';
+                btn.disabled = !isHost;
+              }, this);
+            }
+            if (dom.vsOptDoubleJump) { dom.vsOptDoubleJump.checked = !!this.settings.doubleJump; dom.vsOptDoubleJump.disabled = !isHost; }
+            if (dom.vsOptBrake) { dom.vsOptBrake.checked = !!this.settings.brake; dom.vsOptBrake.disabled = !isHost; }
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.toggle('hidden', !(this.active && isHost));
+          },
+          updateLobbyState: function () {
+            if (this.active && this.roomCode) {
+              this.setStatus('Oda Kodu: ' + this.roomCode + ' · ' + (this.role === 'host' ? 'Oda kurucususun. Yarışı başlatabilirsin!' : 'Oda kurucusunun yarışı başlatması bekleniyor...'));
+            }
+          },
+          openChannel: function () {},
+          createRoom: function () {
+            const code = String(Math.floor(1000 + Math.random() * 9000));
+            this.active = true;
+            this.role = 'host';
+            this.roomCode = code;
+            this.players = {};
+            this.states = {};
+            this.waitingInLobby = false;
+            this.matchInProgress = false;
+            if (dom.vsEntryActions) dom.vsEntryActions.classList.add('hidden');
+            this.openChannel(code);
+            this.syncSettingsUI();
+            this.renderPlayersList();
+            this.updateLobbyState();
+          },
+          joinRoom: async function (code) {
+            const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
+            if (cleanCode.length !== 4) {
+              this.setStatus('⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!');
+              return;
+            }
+            this.setStatus('🟡 Oda kontrol ediliyor...');
+            if (typeof window.checkVsRoomExists === 'function') {
+              const exists = await window.checkVsRoomExists(cleanCode);
+              if (!exists) {
+                this.setStatus('⚠️ Böyle bir oda açılmamış!');
+                if (typeof showToast === 'function') showToast('⚠️ Böyle bir oda açılmamış!', '', 2400);
+                return;
+              }
+            }
+            this.active = true;
+            this.role = 'guest';
+            this.roomCode = cleanCode;
+            this.players = {};
+            this.states = {};
+            this.waitingInLobby = false;
+            this.matchInProgress = false;
+            if (dom.vsEntryActions) dom.vsEntryActions.classList.add('hidden');
+            this.openChannel(cleanCode);
+            this.syncSettingsUI();
+            this.renderPlayersList();
+            this.updateLobbyState();
+          },
+          leaveRoom: function () {
+            this.active = false;
+            this.roomCode = '';
+            this.players = {};
+            this.states = {};
+            this.waitingInLobby = false;
+            this.matchInProgress = false;
+            if (dom.vsEntryActions) dom.vsEntryActions.classList.remove('hidden');
+            if (dom.vsPlayersBox) dom.vsPlayersBox.classList.add('hidden');
+            if (dom.vsSettingsPanel) dom.vsSettingsPanel.classList.add('hidden');
+            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
+            this.setStatus('Hazır — Oda kur veya bir odaya katıl.');
+          },
+          broadcastSettings: function () {
+            if (typeof this.onCloudSettingsUpdate === 'function') this.onCloudSettingsUpdate(this.settings);
+          },
+          broadcastMatchStart: function () {
+            const startId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const seed = Math.floor(Math.random() * 2147483647) + 1;
+            this.lastMatchStartId = startId;
+            this.mapSeed = seed;
+            if (typeof this.onCloudMatchStart === 'function') this.onCloudMatchStart(startId, Date.now(), seed);
+          },
+          broadcastRoundEnd: function () {
+            const roundEndId = 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            this.lastRoundEndId = roundEndId;
+            if (typeof this.onCloudRoundEnd === 'function') this.onCloudRoundEnd(roundEndId);
+          },
+          onRoundFinished: function () {
+            if (this.waitingInLobby) {
+              returnToVsLobby(false, '🏁 Yarış sona erdi! Oda menüsüne dönüldü.');
+            }
+          },
+          syncAllOpponentStates: function (statesObj) {
+            this.states = (statesObj && typeof statesObj === 'object') ? statesObj : {};
+          },
+          buildStatePayload: function (alive) {
+            const t = getCurrentTitleInfo(state.selectedChar);
+            return {
+              id: this.playerId,
+              name: getCharDisplayName(state.selectedChar),
+              charId: state.selectedChar,
+              titleDisplay: t.display,
+              titleTier: t.tier,
+              x: state.player.worldX,
+              h: state.player.h,
+              ang: state.player.angle,
+              score: Math.floor(state.score),
+              alive: !!alive,
+              emoji: state.activeEmoji,
+              emojiAt: state.emojiAt,
+              cosmetics: {
+                fur: SaveManager.getSourisFur(),
+                hat: SaveManager.getSourisHat(),
+                lens: SaveManager.getSourisLens(),
+                face: SaveManager.getSourisFace(),
+                scarf: SaveManager.getSourisScarf(),
+                hand: SaveManager.getSourisHand()
+              },
+              updatedAt: Date.now()
+            };
+          },
+          sendImmediateState: function (alive) {
+            if (!this.active || !this.roomCode) return;
+            const payload = this.buildStatePayload(alive);
+            this.lastPayload = payload;
+            if (typeof this.onCloudStateImmediate === 'function') this.onCloudStateImmediate(payload);
+          },
+          tick: function () {
+            if (!this.active || !this.roomCode) return;
+            this.lastPayload = this.buildStatePayload(state.mode === 'playing');
+          },
+          pushChatMessage: function (name, text, id) {
+            if (!dom.vsChatMessages) return;
+            const cleanText = String(text || '').trim().slice(0, 60);
+            if (!cleanText) return;
+            const msgId = id || (Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+            if (this._chatMessages.some(function (m) { return m.id === msgId; })) return;
+            this._chatMessages.push({ id: msgId, name: String(name || 'Oyuncu').slice(0, 16), text: cleanText });
+            if (this._chatMessages.length > 3) this._chatMessages = this._chatMessages.slice(-3);
+            const renderChat = () => {
+              dom.vsChatMessages.innerHTML = '';
+              this._chatMessages.slice(-3).forEach(function (m) {
+                const el = document.createElement('div');
+                el.className = 'vs-chat-msg';
+                el.innerHTML = '<span class="vs-chat-name"></span><span></span>';
+                el.children[0].textContent = m.name + ':';
+                el.children[1].textContent = m.text;
+                dom.vsChatMessages.appendChild(el);
+              });
+            };
+            renderChat();
+            window.setTimeout(() => {
+              this._chatMessages = this._chatMessages.filter(function (m) { return m.id !== msgId; });
+              renderChat();
+            }, 3000);
+          },
+          sendChat: function (txt) {
+            if (!this.active || !this.roomCode) return;
+            const msgObj = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: SaveManager.getSourisName(), text: String(txt || '').trim().slice(0, 60) };
+            this.pushChatMessage(msgObj.name, msgObj.text, msgObj.id);
+            if (typeof this.onCloudChatSend === 'function') this.onCloudChatSend(msgObj);
+          }
+        };
+        window.startVsWithCountdown = function (charId) {
+          const ov = document.getElementById('vsCountdownOverlay');
+          const num = document.getElementById('vsCountdownNum');
+          let count = 3;
+          if (ov && num) {
+            ov.classList.remove('hidden');
+            num.textContent = String(count);
+            const iv = window.setInterval(function () {
+              count--;
+              if (count > 0) {
+                num.textContent = String(count);
+              } else {
+                window.clearInterval(iv);
+                ov.classList.add('hidden');
+                startGame(charId || state.selectedChar);
+              }
+            }, 700);
+          } else {
+            startGame(charId || state.selectedChar);
+          }
+        };
+        window.startVsMatchAuto = function () {
+          if (dom.vsModal) dom.vsModal.classList.add('hidden');
+          window.startVsWithCountdown(state.selectedChar);
+        };
         window.syncGameUI = function () {
           try {
             syncSelectUI();
@@ -7672,6 +7996,15 @@
         // ===================================================================
         // ONLINE VS — FIREBASE REALTIME DATABASE SENKRONİZASYONU
         // ===================================================================
+        window.checkVsRoomExists = async function (code) {
+          try {
+            const snap = await get(ref(rtdb, 'vs_rooms/' + code + '/players'));
+            const val = snap.val();
+            return !!(val && typeof val === 'object' && Object.keys(val).length > 0);
+          } catch (e) {
+            return false;
+          }
+        };
         const vm = window.VsManager;
         let lastRtdbWriteAt = 0;
 
@@ -7826,8 +8159,9 @@
         const CAFE_TTL_MS = 60 * 60 * 1000; // 1 saat inaktif konular silinir
         const CAFE_TOPIC_CD_MS = 30 * 60 * 1000; // 30 dakika yeni konu bekleme
         const CAFE_MSG_CD_MS = 2000; // 2 saniye mesaj bekleme
+        const CAFE_VOTE_CD_MS = 10 * 60 * 1000; // 10 dakika puanlama bekleme
         const CAFE_TOPIC_CD_KEY = 'athena_cafe_last_topic_at';
-
+        const CAFE_VOTE_CD_KEY = 'athena_cafe_last_vote_at';
         const elCafeModal = document.getElementById('cafeModal');
         const btnCafeModal = document.getElementById('btnCafeModal');
         const btnCafeClose = document.getElementById('btnCafeClose');
@@ -7862,14 +8196,21 @@
           } catch (e) { return 0; }
         }
 
+        function getVoteCooldownLeft() {
+          try {
+            const last = Number(window.localStorage.getItem(CAFE_VOTE_CD_KEY) || 0);
+            return Math.max(0, (last + CAFE_VOTE_CD_MS) - Date.now());
+          } catch (e) { return 0; }
+        }
+
         function updateCafeCooldownButtons() {
           if (btnCafeCreateTopic) {
-            const leftMs = getTopicCooldownLeft();
-            if (leftMs > 0) {
-              const mins = Math.floor(leftMs / 60000);
-              const secs = Math.floor((leftMs % 60000) / 1000);
+            const topicLeft = getTopicCooldownLeft();
+            if (topicLeft > 0) {
+              const m = Math.floor(topicLeft / 60000);
+              const s = Math.floor((topicLeft % 60000) / 1000);
               btnCafeCreateTopic.disabled = true;
-              btnCafeCreateTopic.textContent = 'Yeni Konu (' + mins + 'd ' + String(secs).padStart(2, '0') + 's)';
+              btnCafeCreateTopic.textContent = 'Yeni Konu (' + m + 'd ' + String(s).padStart(2, '0') + 's)';
             } else {
               btnCafeCreateTopic.disabled = false;
               btnCafeCreateTopic.textContent = 'Yeni Konu Aç';
@@ -7879,11 +8220,50 @@
             const msgLeft = Math.max(0, cafeMsgCooldownUntil - Date.now());
             if (msgLeft > 0) {
               btnCafeSubmitMsg.disabled = true;
-              btnCafeSubmitMsg.textContent = 'Bekle (' + Math.ceil(msgLeft / 1000) + 's)';
+              btnCafeSubmitMsg.textContent = Math.ceil(msgLeft / 1000) + 's';
             } else {
               btnCafeSubmitMsg.disabled = false;
               btnCafeSubmitMsg.textContent = 'Gönder';
             }
+          }
+        }
+
+        async function voteCafeMessage(topicId, msgKey, delta) {
+          if (!isRealAccount(currentUser) || !topicId || !msgKey) return;
+          const leftMs = getVoteCooldownLeft();
+          if (leftMs > 0) {
+            const mins = Math.floor(leftMs / 60000);
+            const secs = Math.floor((leftMs % 60000) / 1000);
+            const msg = '⏳ Tekrar puan vermek için ' + mins + 'd ' + String(secs).padStart(2, '0') + 's beklemelisin.';
+            setCafeStatus(msg);
+            if (typeof window.showToast === 'function') window.showToast(msg, '', 2400);
+            return;
+          }
+          try {
+            const msgRef = ref(rtdb, 'cafe_topics/' + topicId + '/messages/' + msgKey);
+            const snap = await get(msgRef);
+            if (!snap.exists()) return;
+            const cur = snap.val() || {};
+            const up = Number(cur.upVotes) || 0;
+            const down = Number(cur.downVotes) || 0;
+            const newUp = delta > 0 ? up + 1 : up;
+            const newDown = delta < 0 ? down + 1 : down;
+            const score = newUp - newDown;
+
+            try { window.localStorage.setItem(CAFE_VOTE_CD_KEY, String(Date.now())); } catch (e) {}
+
+            if (newDown >= 5 || score <= -5) {
+              await remove(msgRef);
+              if (typeof window.showToast === 'function') window.showToast('🗑️ Mesaj 5 (-) aldığı için silindi.', '', 2400);
+            } else {
+              await update(msgRef, { upVotes: newUp, downVotes: newDown, score: score });
+              if (typeof window.showToast === 'function') {
+                window.showToast(delta > 0 ? '👍 Mesaja +1 verildi! (10 dk sonra tekrar)' : '👎 Mesaja -1 verildi! (10 dk sonra tekrar)', '', 2400);
+              }
+            }
+            renderCafeMessages();
+          } catch (e) {
+            setCafeStatus('🔴 Puan verilemedi.');
           }
         }
 
@@ -7899,12 +8279,20 @@
                 }
               } catch (e) {}
             }
-            if (payload && typeof window.openPlayerProfileModal === 'function') {
-              window.openPlayerProfileModal(payload);
-            } else if (typeof window.openPlayerProfileModal === 'function') {
-              window.openPlayerProfileModal({ username: fallbackName || 'Oyuncu', best: {} });
+            if (typeof window.openPlayerProfileModal === 'function') {
+              window.openPlayerProfileModal(payload || { username: fallbackName || 'Oyuncu' });
             }
           } catch (e) {}
+        }
+
+        function canModerateCafe() {
+          if (!window.SaveManager) return false;
+          const uname = window.SaveManager.getSourisName();
+          if (uname === 'Xq_p') return true;
+          const selTitle = window.SaveManager.getSourisSelectedTitleId();
+          const earned = typeof window.SaveManager.getSourisEarnedTitles === 'function' ? window.SaveManager.getSourisEarnedTitles() : [];
+          return selTitle === 'admin' || selTitle === 'moderator' || selTitle === 'moderatör' ||
+            earned.indexOf('admin') >= 0 || earned.indexOf('moderator') >= 0 || earned.indexOf('moderatör') >= 0;
         }
 
         function renderCafeMessages() {
@@ -7914,7 +8302,7 @@
             elCafeMessages.innerHTML = '<div class="cafe-empty">Görüntülemek için soldan bir konu seç.</div>';
             return;
           }
-          const isAdmin = window.SaveManager && window.SaveManager.getSourisName() === 'Xq_p';
+          const isMod = canModerateCafe();
           const msgsObj = topic.messages || {};
           const msgs = Object.keys(msgsObj).map((k) => Object.assign({ key: k }, msgsObj[k]));
           msgs.sort((a, b) => {
@@ -7928,8 +8316,11 @@
           }
           elCafeMessages.innerHTML = '';
           msgs.forEach((m) => {
+            const upVotes = Number(m.upVotes) || 0;
+            const downVotes = Number(m.downVotes) || 0;
+            const voteScore = typeof m.score === 'number' ? m.score : (upVotes - downVotes);
             const row = document.createElement('div');
-            row.className = 'cafe-msg-item';
+            row.className = 'cafe-msg-item' + ((upVotes >= 5 || voteScore >= 5) ? ' positive' : '');
 
             const av = document.createElement('div');
             av.className = 'cafe-msg-avatar';
@@ -7961,11 +8352,42 @@
               head.appendChild(titleEl);
             }
 
-            if (isAdmin || (currentUser && m.uid === currentUser.uid)) {
+            const voteWrap = document.createElement('div');
+            voteWrap.className = 'cafe-vote-wrap';
+            const canVoteNow = getVoteCooldownLeft() <= 0;
+
+            if (canVoteNow) {
+              const btnUp = document.createElement('button');
+              btnUp.type = 'button';
+              btnUp.className = 'cafe-vote-btn up';
+              btnUp.textContent = '+';
+              btnUp.title = '+1 Puan Ver';
+              btnUp.addEventListener('click', () => voteCafeMessage(topic.id, m.key, 1));
+              voteWrap.appendChild(btnUp);
+            }
+
+            const scoreEl = document.createElement('span');
+            scoreEl.className = 'cafe-vote-score' + (voteScore > 0 ? ' pos' : (voteScore < 0 ? ' neg' : ''));
+            scoreEl.textContent = (voteScore > 0 ? '+' : '') + voteScore;
+            voteWrap.appendChild(scoreEl);
+
+            if (canVoteNow) {
+              const btnDown = document.createElement('button');
+              btnDown.type = 'button';
+              btnDown.className = 'cafe-vote-btn down';
+              btnDown.textContent = '-';
+              btnDown.title = '-1 Puan Ver';
+              btnDown.addEventListener('click', () => voteCafeMessage(topic.id, m.key, -1));
+              voteWrap.appendChild(btnDown);
+            }
+            head.appendChild(voteWrap);
+
+            if (isMod) {
               const delBtn = document.createElement('button');
               delBtn.type = 'button';
               delBtn.className = 'cafe-del-btn';
               delBtn.textContent = 'Sil';
+              delBtn.style.marginLeft = '4px';
               delBtn.addEventListener('click', () => {
                 remove(ref(rtdb, 'cafe_topics/' + topic.id + '/messages/' + m.key)).catch(() => {});
               });
@@ -7995,7 +8417,7 @@
           if (!selectedTopicId || !cafeTopics.some((t) => t.id === selectedTopicId)) {
             selectedTopicId = cafeTopics[0].id;
           }
-          const isAdmin = window.SaveManager && window.SaveManager.getSourisName() === 'Xq_p';
+          const isMod = canModerateCafe();
           elCafeTopics.innerHTML = '';
           cafeTopics.forEach((t) => {
             const item = document.createElement('div');
@@ -8008,7 +8430,7 @@
             titleEl.textContent = t.title || 'Konu';
             head.appendChild(titleEl);
 
-            if (isAdmin || (currentUser && t.uid === currentUser.uid)) {
+            if (isMod) {
               const del = document.createElement('button');
               del.type = 'button';
               del.className = 'cafe-del-btn';
@@ -9342,6 +9764,14 @@
           if (elUnoColorBadge) elUnoColorBadge.textContent = UNO_COLOR_NAMES[activeColor] || activeColor;
           if (elUnoPendingDraw) elUnoPendingDraw.textContent = String(pendingDraw);
           if (elUnoDirBadge) elUnoDirBadge.textContent = (data.dir || 1) === 1 ? '➡️' : '⬅️';
+          if (elUnoTopWrap) {
+            elUnoTopWrap.innerHTML = '';
+            if (data.topCard) {
+              const topEl = renderUnoCardEl(data.topCard, true, null);
+              topEl.style.cursor = 'default';
+              elUnoTopWrap.appendChild(topEl);
+            }
+          }
           if (elUnoChallengeWrap) {
             const canChallenge = isMyTurn && pendingDraw > 0 && !rules.noChallenge && data.lastWild4Meta && data.lastWild4Meta.byUid !== myId;
             elUnoChallengeWrap.classList.toggle('hidden', !canChallenge);
