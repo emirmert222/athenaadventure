@@ -7446,7 +7446,9 @@
             this.active = true;
             this.role = 'host';
             this.roomCode = code;
+            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             this.players = {};
+            this.players[this.playerId] = { id: this.playerId, name: myName, role: 'host', joinedAt: Date.now() };
             this.states = {};
             this.waitingInLobby = false;
             this.matchInProgress = false;
@@ -7474,7 +7476,9 @@
             this.active = true;
             this.role = 'guest';
             this.roomCode = cleanCode;
+            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             this.players = {};
+            this.players[this.playerId] = { id: this.playerId, name: myName, role: 'guest', joinedAt: Date.now() };
             this.states = {};
             this.waitingInLobby = false;
             this.matchInProgress = false;
@@ -7998,11 +8002,13 @@
         // ===================================================================
         window.checkVsRoomExists = async function (code) {
           try {
-            const snap = await get(ref(rtdb, 'vs_rooms/' + code + '/players'));
+            const snap = await get(ref(rtdb, 'vs_rooms/' + code));
+            if (!snap.exists()) return false;
             const val = snap.val();
-            return !!(val && typeof val === 'object' && Object.keys(val).length > 0);
+            return !!(val && typeof val === 'object');
           } catch (e) {
-            return false;
+            // Ağ veya okuma izni hatasında oyuncuyu gereksiz yere engelleme
+            return true;
           }
         };
         const vm = window.VsManager;
@@ -9831,7 +9837,7 @@
             await set(ref(rtdb, rPath + '/seats/seat_' + unoSeatIdx), seatPayload);
             try { onDisconnect(ref(rtdb, rPath + '/seats/seat_' + unoSeatIdx)).remove(); } catch (e) {}
             if (unoRole === 'host') {
-              await update(ref(rtdb, rPath), { rules: getUnoDefaultRules(), started: false, winnerName: null, updatedAt: Date.now() });
+              await update(ref(rtdb, rPath), { rules: getUnoDefaultRules(), started: false, winnerName: null, roomClosed: false, updatedAt: Date.now() });
             }
 
             if (elUnoLobbyWrap) elUnoLobbyWrap.classList.add('hidden');
@@ -9845,6 +9851,13 @@
             if (typeof unsubUno === 'function') { try { unsubUno(); } catch (e) {} }
             unsubUno = onValue(ref(rtdb, rPath), (snap) => {
               const data = snap.val() || {};
+              if (data.roomClosed) {
+                if (typeof window.showToast === 'function') {
+                  window.showToast('🚪 Oda kurucusu ayrıldı. Oyun sona erdi!', '', 2800);
+                }
+                leaveUnoRoom(true);
+                return;
+              }
               if (data.lastChat && data.lastChat.id && data.lastChat.id !== lastUnoChatId) {
                 lastUnoChatId = data.lastChat.id;
                 pushUnoChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
@@ -9856,13 +9869,36 @@
           }
         }
 
-        async function leaveUnoRoom() {
+        async function leaveUnoRoom(skipPenalty) {
           stopUnoTurnTimer();
           if (typeof unsubUno === 'function') { try { unsubUno(); } catch (e) {} unsubUno = null; }
-          if (unoRoomCode && unoSeatIdx >= 0) {
-            await remove(ref(rtdb, 'vs_rooms/uno_' + unoRoomCode + '/seats/seat_' + unoSeatIdx)).catch(() => {});
+
+          const wasHost = unoRole === 'host';
+          const wasActiveGame = !!(unoState && unoState.started && !unoState.winnerName);
+          const shouldPenalize = !skipPenalty && unoRoomCode && (wasHost || wasActiveGame);
+
+          if (shouldPenalize && window.SaveManager) {
+            window.SaveManager.data.unoPoints = Math.max(0, (Number(window.SaveManager.data.unoPoints) || 0) - 50);
+            window.SaveManager.save();
+            if (window.CloudAccount && typeof window.CloudAccount.pushNow === 'function') {
+              window.CloudAccount.pushNow();
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast('⚠️ Odadan erken ayrıldın! -50 Uno Puanı.', '', 3000);
+            }
+          }
+
+          if (unoRoomCode) {
+            const rPath = 'vs_rooms/uno_' + unoRoomCode;
+            if (wasHost && !skipPenalty) {
+              await update(ref(rtdb, rPath), { roomClosed: true, started: false, updatedAt: Date.now() }).catch(() => {});
+            }
+            if (unoSeatIdx >= 0) {
+              await remove(ref(rtdb, rPath + '/seats/seat_' + unoSeatIdx)).catch(() => {});
+            }
           }
           unoRoomCode = '';
+          unoRole = 'guest';
           unoSeatIdx = -1;
           unoState = null;
           pendingWildCardIndex = -1;
