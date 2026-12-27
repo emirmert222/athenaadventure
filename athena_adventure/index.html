@@ -65,7 +65,7 @@
     }
 
     #profileModal {
-      z-index: 45;
+      z-index: 55;
     }
 
     .overlay.intro-bg {
@@ -936,14 +936,45 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       flex-shrink: 0;
     }
+    .friends-tabs.has-admin {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .admin-role-picker {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .admin-role-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .admin-role-btn.active.role-admin {
+      border-color: #ff4d4d;
+      background: rgba(255, 42, 42, 0.22);
+      color: #ff6b6b;
+      box-shadow: 0 0 14px rgba(255, 42, 42, 0.35);
+    }
+    .admin-role-btn.active.role-mod {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
     .friends-tab {
-      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
       background: rgba(255, 255, 255, 0.06);
       color: #cfe0f5;
-      border-radius: 14px;
+      border-radius: 12px;
       padding: 8px 6px;
       font-size: 0.78rem;
-      font-weight: 900;
+      font-weight: 800;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -1199,7 +1230,7 @@
       top: 66px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 50;
+      z-index: 65;
       pointer-events: none;
       padding: 9px 18px;
       border-radius: 999px;
@@ -3012,10 +3043,11 @@
           <div class="friends-title">👥 Kankalar</div>
           <button type="button" class="cafe-icon-btn close" id="btnCloseFriends" title="Kapat">✕</button>
         </div>
-        <div class="friends-tabs">
+        <div class="friends-tabs" id="friendsTabsBar">
           <button type="button" class="friends-tab active" id="tabFriendsNotifs">🔔 Bildirimler <span id="friendsNotifTabBadge" class="friends-badge hidden">0</span></button>
           <button type="button" class="friends-tab" id="tabFriendsDms">💬 Özel Mesajlar</button>
           <button type="button" class="friends-tab" id="tabFriendsList">👥 Arkadaşlar</button>
+          <button type="button" class="friends-tab hidden" id="tabFriendsAdmin" style="border-color:rgba(255,77,77,0.45);color:#ff8787;">👑 Yetki</button>
         </div>
 
         <!-- Bildirimler Sekmesi -->
@@ -3072,6 +3104,23 @@
           <div id="friendsAddStatus" style="font-size:0.76rem;font-weight:800;color:#fde68a;min-height:16px;"></div>
           <div class="friends-list" id="friendsListContainer">
             <div class="cafe-empty">Henüz arkadaşın yok. Yukarıdan kullanıcı adı ile ekleyebilirsin!</div>
+          </div>
+        </div>
+
+        <!-- Sadece Adminlere Özel: Admin & Moderatör Atama Sekmesi -->
+        <div class="friends-body hidden" id="paneFriendsAdmin">
+          <div style="background:rgba(255,42,42,0.08);border:1.5px solid rgba(255,77,77,0.35);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:0.95rem;font-weight:900;color:#ff8787;text-align:center;">👑 Admin ve Moderatör Ata</div>
+            <div style="font-size:0.76rem;font-weight:700;color:#cfe0f5;text-align:center;">Atamak istediğin ünvanı seç ve kullanıcı adını yaz:</div>
+            <div class="admin-role-picker">
+              <button type="button" class="admin-role-btn role-admin active" id="btnSelectRoleAdmin">&lt;ADMİN&gt;</button>
+              <button type="button" class="admin-role-btn role-mod" id="btnSelectRoleMod">&lt;MODERATÖR&gt;</button>
+            </div>
+            <div class="friends-add-row">
+              <input type="text" class="cafe-input" id="inpAdminGrantUser" maxlength="16" placeholder="Kullanıcı adı yaz..." />
+              <button type="button" class="btn-primary dark" id="btnAdminGrantRole" style="padding:9px 16px;font-size:0.82rem;box-shadow:none;white-space:nowrap;">Ata ✓</button>
+            </div>
+            <div id="adminGrantStatus" style="font-size:0.78rem;font-weight:800;color:#fde68a;min-height:18px;text-align:center;"></div>
           </div>
         </div>
       </div>
@@ -4128,8 +4177,12 @@
         const cfg = CHAR_CONFIG[charId];
         if (charId === 'souris') {
           const selId = SaveManager.getSourisSelectedTitleId();
-          if (selId === 'admin' && SaveManager.getSourisName() === 'Xq_p') {
+          const earned = SaveManager.getSourisEarnedTitles();
+          if (selId === 'admin' && (SaveManager.getSourisName() === 'Xq_p' || earned.indexOf('admin') >= 0)) {
             return { id: 'admin', label: 'ADMİN', display: '<ADMİN>', tier: 'admin' };
+          }
+          if ((selId === 'moderator' || selId === 'moderatör') && (earned.indexOf('moderator') >= 0 || earned.indexOf('moderatör') >= 0)) {
+            return { id: 'moderator', label: 'MODERATÖR', display: '<MODERATÖR>', tier: 'lightning' };
           }
           const label = selId === 'minik_fare' ? 'Minik Fare' : selId;
           return { id: selId, label: label, display: '<' + label + '>', tier: 'normal' };
@@ -11492,12 +11545,20 @@
         const btnCloseFriends = document.getElementById('btnCloseFriends');
         const elFriendsBadge = document.getElementById('friendsBadge');
         const elFriendsNotifTabBadge = document.getElementById('friendsNotifTabBadge');
+        const elFriendsTabsBar = document.getElementById('friendsTabsBar');
         const tabFriendsNotifs = document.getElementById('tabFriendsNotifs');
         const tabFriendsDms = document.getElementById('tabFriendsDms');
         const tabFriendsList = document.getElementById('tabFriendsList');
+        const tabFriendsAdmin = document.getElementById('tabFriendsAdmin');
         const paneFriendsNotifs = document.getElementById('paneFriendsNotifs');
         const paneFriendsDms = document.getElementById('paneFriendsDms');
         const paneFriendsList = document.getElementById('paneFriendsList');
+        const paneFriendsAdmin = document.getElementById('paneFriendsAdmin');
+        const btnSelectRoleAdmin = document.getElementById('btnSelectRoleAdmin');
+        const btnSelectRoleMod = document.getElementById('btnSelectRoleMod');
+        const inpAdminGrantUser = document.getElementById('inpAdminGrantUser');
+        const btnAdminGrantRole = document.getElementById('btnAdminGrantRole');
+        const elAdminGrantStatus = document.getElementById('adminGrantStatus');
         const elFriendsNotifsList = document.getElementById('friendsNotifsList');
         const elFriendsListContainer = document.getElementById('friendsListContainer');
         const btnShowAddFriend = document.getElementById('btnShowAddFriend');
@@ -11523,7 +11584,8 @@
         const inpFriendsDm = document.getElementById('friendsDmInput');
 
         let socialUid = null;
-        let socialActiveTab = 'notifs'; // 'notifs' | 'dms' | 'friends'
+        let socialActiveTab = 'notifs'; // 'notifs' | 'dms' | 'friends' | 'admin'
+        let selectedGrantRole = 'admin'; // 'admin' | 'moderator'
         let socialFriends = {}; // { uid: { uid, name, addedAt } }
         let socialSoulmate = null; // { uid, name, addedAt }
         let socialNotifs = {}; // { key: { type, fromUid, fromName, dmId, text, createdAt } }
@@ -11534,8 +11596,32 @@
         let unsubSocialSoulmate = null;
         let unsubSocialNotifs = null;
         let unsubSocialPresence = null;
+        let unsubSocialGrantedTitles = null;
         let unsubActiveDm = null;
         let activeDmPresenceSet = new Set();
+
+        function isCurrentUserAdmin() {
+          if (!window.SaveManager) return false;
+          if (window.SaveManager.getSourisName() === 'Xq_p') return true;
+          const earned = typeof window.SaveManager.getSourisEarnedTitles === 'function'
+            ? window.SaveManager.getSourisEarnedTitles()
+            : [];
+          return earned.indexOf('admin') >= 0 || window.SaveManager.getSourisSelectedTitleId() === 'admin';
+        }
+
+        function updateAdminTabVisibility() {
+          const isAdm = isCurrentUserAdmin();
+          if (tabFriendsAdmin) tabFriendsAdmin.classList.toggle('hidden', !isAdm);
+          if (elFriendsTabsBar) elFriendsTabsBar.classList.toggle('has-admin', isAdm);
+          if (!isAdm && socialActiveTab === 'admin') {
+            switchFriendsTab('notifs');
+          }
+        }
+
+        function updateGrantRoleButtons() {
+          if (btnSelectRoleAdmin) btnSelectRoleAdmin.classList.toggle('active', selectedGrantRole === 'admin');
+          if (btnSelectRoleMod) btnSelectRoleMod.classList.toggle('active', selectedGrantRole === 'moderator');
+        }
 
         function getDmId(uidA, uidB) {
           return [String(uidA), String(uidB)].sort().join('__');
@@ -11547,13 +11633,16 @@
         }
 
         function switchFriendsTab(tab) {
+          if (tab === 'admin' && !isCurrentUserAdmin()) tab = 'notifs';
           socialActiveTab = tab;
           if (tabFriendsNotifs) tabFriendsNotifs.classList.toggle('active', tab === 'notifs');
           if (tabFriendsDms) tabFriendsDms.classList.toggle('active', tab === 'dms');
           if (tabFriendsList) tabFriendsList.classList.toggle('active', tab === 'friends');
+          if (tabFriendsAdmin) tabFriendsAdmin.classList.toggle('active', tab === 'admin');
           if (paneFriendsNotifs) paneFriendsNotifs.classList.toggle('hidden', tab !== 'notifs');
           if (paneFriendsDms) paneFriendsDms.classList.toggle('hidden', tab !== 'dms');
           if (paneFriendsList) paneFriendsList.classList.toggle('hidden', tab !== 'friends');
+          if (paneFriendsAdmin) paneFriendsAdmin.classList.toggle('hidden', tab !== 'admin');
         }
 
         function updateSocialBadges() {
@@ -11814,6 +11903,20 @@
                 switchFriendsTab('dms');
                 openDmConversation(n.fromUid, n.fromName || 'Oyuncu');
               });
+            } else if (n.type === 'role_granted') {
+              const roleLabel = n.roleId === 'admin' ? '<ADMİN>' : '<MODERATÖR>';
+              title.textContent = '👑 Yeni Yetki: ' + roleLabel;
+              sub.textContent = (n.fromName || 'Admin') + ' tarafından sana ' + roleLabel + ' ünvanı verildi!';
+
+              const btnOk = document.createElement('button');
+              btnOk.type = 'button';
+              btnOk.className = 'btn-ghost';
+              btnOk.style.cssText = 'padding:5px 10px;font-size:0.72rem;border-color:#ffd43b;color:#ffe066;';
+              btnOk.textContent = 'Tamam';
+              btnOk.addEventListener('click', () => {
+                remove(ref(rtdb, SOCIAL_BASE + '/notifications/' + socialUid + '/' + n.key)).catch(() => {});
+              });
+              right.appendChild(btnOk);
             }
 
             left.appendChild(title);
@@ -11993,14 +12096,74 @@
           }
         }
 
-        async function registerDmPresence(dmId) {
-          if (!socialUid || !dmId) return;
-          activeDmPresenceSet.add(dmId);
-          const dmPresenceRef = ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/onlineMembers/' + socialUid);
+        async function grantAdminOrModTitle() {
+          if (!socialUid || !isCurrentUserAdmin() || !inpAdminGrantUser) return;
+          const targetName = inpAdminGrantUser.value.trim();
+          if (!targetName) {
+            if (elAdminGrantStatus) elAdminGrantStatus.textContent = '⚠️ Lütfen bir kullanıcı adı yaz.';
+            return;
+          }
+          const roleId = selectedGrantRole === 'moderator' ? 'moderator' : 'admin';
+          const roleDisplay = roleId === 'admin' ? '<ADMİN>' : '<MODERATÖR>';
+          const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Admin';
+          if (elAdminGrantStatus) elAdminGrantStatus.textContent = '🔍 Kullanıcı aranıyor...';
+
           try {
-            await set(dmPresenceRef, true);
-            onDisconnect(dmPresenceRef).remove();
-          } catch (e) {}
+            const snap = await get(ref(rtdb, 'user_profiles'));
+            const profiles = snap.val() || {};
+            let foundUid = null;
+            let foundName = null;
+            Object.keys(profiles).forEach((uid) => {
+              if (foundUid) return;
+              const p = profiles[uid];
+              const uname = (p && (p.username || (p.payload && p.payload.sourisName))) ? String(p.username || p.payload.sourisName).trim() : '';
+              if (uname && uname.toLowerCase() === targetName.toLowerCase()) {
+                foundUid = uid;
+                foundName = uname;
+              }
+            });
+            if (!foundUid) {
+              if (elAdminGrantStatus) elAdminGrantStatus.textContent = '❌ "' + targetName + '" adlı kullanıcı bulunamadı.';
+              return;
+            }
+
+            await set(ref(rtdb, SOCIAL_BASE + '/granted_titles/' + foundUid + '/' + roleId), {
+              titleId: roleId,
+              grantedBy: myName,
+              grantedAt: Date.now()
+            });
+
+            await set(ref(rtdb, SOCIAL_BASE + '/notifications/' + foundUid + '/role_' + roleId), {
+              type: 'role_granted',
+              roleId: roleId,
+              fromUid: socialUid,
+              fromName: myName,
+              createdAt: Date.now()
+            }).catch(() => {});
+
+            // Kendi kendine atandıysa anında yerel listeye de ekle
+            if (foundUid === socialUid && window.SaveManager) {
+              if (!Array.isArray(window.SaveManager.data.sourisEarnedTitles)) {
+                window.SaveManager.data.sourisEarnedTitles = ['minik_fare'];
+              }
+              if (window.SaveManager.data.sourisEarnedTitles.indexOf(roleId) === -1) {
+                window.SaveManager.data.sourisEarnedTitles.push(roleId);
+                window.SaveManager.save();
+              }
+              if (typeof window.syncGameUI === 'function') window.syncGameUI();
+              updateAdminTabVisibility();
+            }
+
+            inpAdminGrantUser.value = '';
+            if (elAdminGrantStatus) {
+              elAdminGrantStatus.textContent = '✅ ' + foundName + ' kullanıcısına ' + roleDisplay + ' ünvanı atandı!';
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast('👑 ' + foundName + ' → ' + roleDisplay + ' atandı!', roleId === 'admin' ? 'title-admin' : 'title-lightning', 2600);
+            }
+          } catch (e) {
+            if (elAdminGrantStatus) elAdminGrantStatus.textContent = '🔴 Yetki atanamadı, tekrar dene.';
+          }
         }
 
         async function cleanupEmptyDmIfBothOffline(dmId) {
@@ -12012,6 +12175,16 @@
             if (activeCount === 0) {
               await remove(ref(rtdb, SOCIAL_BASE + '/dms/' + dmId));
             }
+          } catch (e) {}
+        }
+
+        function registerDmPresence(dmId) {
+          if (!socialUid || !dmId) return;
+          activeDmPresenceSet.add(dmId);
+          const myMemberRef = ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/onlineMembers/' + socialUid);
+          set(myMemberRef, true).catch(() => {});
+          try {
+            onDisconnect(myMemberRef).remove();
           } catch (e) {}
         }
 
@@ -12172,6 +12345,31 @@
             }
             renderFriendsListUI();
           });
+
+          // Admin tarafından atanan özel ünvanları (<ADMİN> / <MODERATÖR>) dinle ve hesaba ekle
+          unsubSocialGrantedTitles = onValue(ref(rtdb, SOCIAL_BASE + '/granted_titles/' + socialUid), (snap) => {
+            const granted = snap.val() || {};
+            if (!window.SaveManager) return;
+            if (!Array.isArray(window.SaveManager.data.sourisEarnedTitles)) {
+              window.SaveManager.data.sourisEarnedTitles = ['minik_fare'];
+            }
+            let changed = false;
+            Object.keys(granted).forEach((k) => {
+              const item = granted[k];
+              const tid = (item && item.titleId) ? String(item.titleId) : String(k);
+              if ((tid === 'admin' || tid === 'moderator') && window.SaveManager.data.sourisEarnedTitles.indexOf(tid) === -1) {
+                window.SaveManager.data.sourisEarnedTitles.push(tid);
+                changed = true;
+              }
+            });
+            if (changed) {
+              window.SaveManager.save();
+              if (typeof window.syncGameUI === 'function') window.syncGameUI();
+            }
+            updateAdminTabVisibility();
+          });
+
+          updateAdminTabVisibility();
         }
 
         function stopSocialSystem() {
@@ -12180,6 +12378,7 @@
           if (typeof unsubSocialSoulmate === 'function') { try { unsubSocialSoulmate(); } catch (e) {} unsubSocialSoulmate = null; }
           if (typeof unsubSocialNotifs === 'function') { try { unsubSocialNotifs(); } catch (e) {} unsubSocialNotifs = null; }
           if (typeof unsubSocialPresence === 'function') { try { unsubSocialPresence(); } catch (e) {} unsubSocialPresence = null; }
+          if (typeof unsubSocialGrantedTitles === 'function') { try { unsubSocialGrantedTitles(); } catch (e) {} unsubSocialGrantedTitles = null; }
           if (typeof unsubActiveDm === 'function') { try { unsubActiveDm(); } catch (e) {} unsubActiveDm = null; }
 
           if (prevUid) {
@@ -12218,6 +12417,8 @@
             return;
           }
           if (elFriendsModal) elFriendsModal.classList.remove('hidden');
+          updateAdminTabVisibility();
+          updateGrantRoleButtons();
           renderNotificationsUI();
           renderFriendsListUI();
         };
@@ -12230,6 +12431,15 @@
         if (tabFriendsNotifs) tabFriendsNotifs.addEventListener('click', () => switchFriendsTab('notifs'));
         if (tabFriendsDms) tabFriendsDms.addEventListener('click', () => { switchFriendsTab('dms'); renderDmThreadsList(); });
         if (tabFriendsList) tabFriendsList.addEventListener('click', () => { switchFriendsTab('friends'); renderFriendsListUI(); });
+        if (tabFriendsAdmin) tabFriendsAdmin.addEventListener('click', () => { switchFriendsTab('admin'); updateGrantRoleButtons(); });
+        if (btnSelectRoleAdmin) btnSelectRoleAdmin.addEventListener('click', () => { selectedGrantRole = 'admin'; updateGrantRoleButtons(); });
+        if (btnSelectRoleMod) btnSelectRoleMod.addEventListener('click', () => { selectedGrantRole = 'moderator'; updateGrantRoleButtons(); });
+        if (btnAdminGrantRole) btnAdminGrantRole.addEventListener('click', () => grantAdminOrModTitle());
+        if (inpAdminGrantUser) {
+          inpAdminGrantUser.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); grantAdminOrModTitle(); }
+          });
+        }
         if (btnShowAddFriend) {
           btnShowAddFriend.addEventListener('click', () => {
             if (elFriendsSoulmateFormWrap) elFriendsSoulmateFormWrap.classList.add('hidden');
