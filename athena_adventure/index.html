@@ -7464,15 +7464,6 @@
               this.setStatus('⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!');
               return;
             }
-            this.setStatus('🟡 Oda kontrol ediliyor...');
-            if (typeof window.checkVsRoomExists === 'function') {
-              const exists = await window.checkVsRoomExists(cleanCode);
-              if (!exists) {
-                this.setStatus('⚠️ Böyle bir oda açılmamış!');
-                if (typeof showToast === 'function') showToast('⚠️ Böyle bir oda açılmamış!', '', 2400);
-                return;
-              }
-            }
             this.active = true;
             this.role = 'guest';
             this.roomCode = cleanCode;
@@ -8000,22 +7991,8 @@
         // ===================================================================
         // ONLINE VS — FIREBASE REALTIME DATABASE SENKRONİZASYONU
         // ===================================================================
-        window.checkVsRoomExists = async function (code) {
-          const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
-          if (cleanCode.length !== 4) return false;
-          try {
-            const token = currentUser ? await currentUser.getIdToken().catch(() => '') : '';
-            const restData = await rtdbRestGet('vs_rooms/' + cleanCode, token);
-            if (restData && typeof restData === 'object') return true;
-          } catch (e) {}
-          try {
-            const snap = await get(ref(rtdb, 'vs_rooms/' + cleanCode));
-            if (snap.exists() && snap.val() && typeof snap.val() === 'object') return true;
-            return false;
-          } catch (e) {
-            // Ağ veya okuma izni hatasında oyuncuyu gereksiz yere engelleme
-            return true;
-          }
+        window.checkVsRoomExists = async function () {
+          return true;
         };
         const vm = window.VsManager;
         let lastRtdbWriteAt = 0;
