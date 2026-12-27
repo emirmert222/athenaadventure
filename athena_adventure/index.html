@@ -2093,6 +2093,82 @@
     #cinemaRoomModal.cinema-lights-off #cinemaNowPlaying {
       color: #71717a !important;
     }
+    .cinema-header-chat {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 190px;
+      max-width: 340px;
+      margin-left: 4px;
+    }
+    #cinemaChatForm {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #cinemaChatInput {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(244, 63, 94, 0.5);
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      outline: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    #cinemaChatInput:focus {
+      border-color: #fb7185;
+      background: rgba(0, 0, 0, 0.78);
+    }
+    #cinemaChatInput::placeholder {
+      color: rgba(255, 228, 230, 0.52);
+    }
+    #cinemaChatMessages {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .cinema-chat-msg {
+      max-width: 100%;
+      background: rgba(10, 10, 16, 0.86);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fff1f2;
+      line-height: 1.25;
+      text-align: left;
+      word-break: break-word;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      animation: vsChatFadeIn 0.18s ease-out;
+    }
+    .cinema-chat-msg .vs-chat-name {
+      color: #fda4af;
+    }
+    #cinemaRoomModal.cinema-lights-off #cinemaChatInput {
+      background: rgba(255, 255, 255, 0.05) !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+      color: #e4e4e7 !important;
+    }
+    #cinemaRoomModal.cinema-lights-off .cinema-chat-msg {
+      background: rgba(0, 0, 0, 0.82) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
     .cinema-stage-grid {
       display: flex;
       flex-direction: column;
@@ -2151,11 +2227,14 @@
       align-items: center;
       justify-content: center;
     }
-    .cinema-screen-frame iframe {
+    .cinema-screen-frame iframe,
+    .cinema-screen-frame video {
       width: 100%;
       height: 100%;
       border: 0;
       display: block;
+      background: #000000;
+      object-fit: contain;
     }
     .cinema-screen-empty {
       display: flex;
@@ -2738,10 +2817,16 @@
     <div id="cinemaRoomModal" class="overlay hidden">
       <div class="cinema-room-panel">
         <div class="music-room-header">
-          <div class="music-room-title" style="color:#fecdd3;text-shadow:0 2px 12px rgba(244,63,94,0.55);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="music-room-title" style="color:#fecdd3;text-shadow:0 2px 12px rgba(244,63,94,0.55);display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0;">
             <span>🎬 Sinema Odası</span>
             <span id="cinemaRoomCodeBadge" class="hidden" style="font-size:0.78rem;padding:2px 9px;border-radius:999px;background:rgba(244,63,94,0.2);border:1px solid rgba(244,63,94,0.55);color:#ffe4e6;">Kod: ----</span>
             <button type="button" id="btnCinemaToggleUrl" class="btn-ghost hidden" style="padding:4px 11px;font-size:0.75rem;border-color:#fb7185;background:rgba(244,63,94,0.22);color:#ffe4e6;">🔗 Video Ekle</button>
+            <div id="cinemaHeaderChatWrap" class="cinema-header-chat hidden">
+              <form id="cinemaChatForm" autocomplete="off">
+                <input type="text" id="cinemaChatInput" maxlength="80" placeholder="Mesaj yaz... (Enter)" />
+              </form>
+              <div id="cinemaChatMessages"></div>
+            </div>
           </div>
           <div class="music-room-badge" style="border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.18);color:#ffe4e6;">👥 <span id="cinemaRoomCount">0</span>/4 Sandalye</div>
         </div>
@@ -2776,16 +2861,16 @@
             <!-- Alt 4 Sinema Koltuğu -->
             <div class="cinema-seats-row" id="cinemaSeatsRow"></div>
           </div>
-
-          <!-- YouTube Link & Canlı Durdur / Devam Et Kontrolleri -->
+          <!-- Video Link & Canlı Durdur / Devam Et Kontrolleri -->
           <div class="cinema-controls-bar" id="cinemaControlsBar">
             <div class="cinema-controls-row hidden" id="cinemaUrlRow">
-              <input type="text" id="cinemaUrlInput" placeholder="YouTube video linki yapıştır..." />
+              <input type="text" id="cinemaUrlInput" placeholder="YouTube, Dailymotion, Vimeo, Drive, OK.ru veya .mp4 linki yapıştır..." />
               <button type="button" class="btn-primary dark" id="btnCinemaLoadVideo" style="padding:8px 18px;font-size:0.84rem;box-shadow:none;">Aç ▶</button>
             </div>
             <div class="cinema-controls-row">
               <button type="button" class="btn-ghost hidden" id="btnCinemaPause" style="border-color:#fbbf24;color:#fef3c7;padding:7px 16px;font-size:0.82rem;">⏸ Durdur</button>
               <button type="button" class="btn-ghost hidden" id="btnCinemaResume" style="border-color:#34d399;color:#d1fae5;padding:7px 16px;font-size:0.82rem;">▶ Devam Et</button>
+              <a id="btnCinemaOpenExternal" class="btn-ghost hidden" href="#" target="_blank" rel="noopener noreferrer" style="border-color:#7dd3fc;color:#e0f2fe;padding:7px 14px;font-size:0.8rem;text-decoration:none;">↗ Yeni Sekmede Aç</a>
               <button type="button" class="btn-ghost hidden" id="btnCinemaCloseVideo" style="border-color:#ff6b6b;color:#ffc9c9;padding:7px 14px;font-size:0.8rem;">⏹ Videoyu Kapat</button>
             </div>
           </div>
@@ -9992,7 +10077,9 @@
         const btnCinemaLoadVideo = document.getElementById('btnCinemaLoadVideo');
         const btnCinemaPause = document.getElementById('btnCinemaPause');
         const btnCinemaResume = document.getElementById('btnCinemaResume');
+        const btnCinemaOpenExternal = document.getElementById('btnCinemaOpenExternal');
         const btnCinemaCloseVideo = document.getElementById('btnCinemaCloseVideo');
+        const elCinemaChatWrap = document.getElementById('cinemaHeaderChatWrap');
         const elCinemaChatMessages = document.getElementById('cinemaChatMessages');
         const elCinemaChatForm = document.getElementById('cinemaChatForm');
         const inpCinemaChat = document.getElementById('cinemaChatInput');
@@ -10027,6 +10114,92 @@
           return '';
         }
 
+        function parseCinemaVideoSource(rawUrl) {
+          const str = String(rawUrl || '').trim();
+          if (!str) return null;
+
+          // 1) YouTube
+          const ytId = parseYouTubeVideoId(str);
+          if (ytId) {
+            return {
+              provider: 'youtube',
+              videoId: ytId,
+              rawUrl: 'https://www.youtube.com/watch?v=' + ytId,
+              label: 'YouTube'
+            };
+          }
+
+          // 2) Dailymotion
+          const dmMatch = str.match(/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/|geo\.dailymotion\.com\/player\.html\?[^#]*video=)([a-zA-Z0-9]+)/i);
+          if (dmMatch && dmMatch[1]) {
+            const dmId = dmMatch[1];
+            return {
+              provider: 'dailymotion',
+              videoId: dmId,
+              rawUrl: 'https://www.dailymotion.com/video/' + dmId,
+              label: 'Dailymotion'
+            };
+          }
+
+          // 3) Vimeo
+          const vmMatch = str.match(/(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/i);
+          if (vmMatch && vmMatch[1]) {
+            const vmId = vmMatch[1];
+            return {
+              provider: 'vimeo',
+              videoId: vmId,
+              rawUrl: 'https://vimeo.com/' + vmId,
+              label: 'Vimeo'
+            };
+          }
+
+          // 4) Google Drive
+          const gdMatch = str.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+          if (gdMatch && gdMatch[1]) {
+            const gdId = gdMatch[1];
+            return {
+              provider: 'iframe',
+              videoId: 'https://drive.google.com/file/d/' + gdId + '/preview',
+              rawUrl: 'https://drive.google.com/file/d/' + gdId + '/view',
+              label: 'Google Drive'
+            };
+          }
+
+          // 5) OK.ru
+          const okMatch = str.match(/ok\.ru\/(?:video|videoembed)\/(\d+)/i);
+          if (okMatch && okMatch[1]) {
+            const okId = okMatch[1];
+            return {
+              provider: 'iframe',
+              videoId: 'https://ok.ru/videoembed/' + okId + '?autoplay=1',
+              rawUrl: 'https://ok.ru/video/' + okId,
+              label: 'OK.ru'
+            };
+          }
+
+          // 6) Direkt MP4 / WebM / OGG / M4V video dosyası
+          if (/^https?:\/\/.+\.(?:mp4|webm|ogg|m4v)(?:\?.*)?(?:#.*)?$/i.test(str)) {
+            return {
+              provider: 'direct',
+              videoId: str,
+              rawUrl: str,
+              label: 'Direkt Video'
+            };
+          }
+
+          // 7) Diğer HTTPS embed / video linkleri
+          if (/^https?:\/\//i.test(str)) {
+            return {
+              provider: 'iframe',
+              videoId: str,
+              rawUrl: str,
+              label: 'Video'
+            };
+          }
+
+          return null;
+        }
+
         function computeCinemaCurrentPos(v) {
           if (!v || !v.videoId) return 0;
           const base = Number(v.baseTime) || 0;
@@ -10038,9 +10211,9 @@
         function renderCinemaChat() {
           if (!elCinemaChatMessages) return;
           elCinemaChatMessages.innerHTML = '';
-          cinemaChatMessages.slice(-3).forEach((m) => {
+          cinemaChatMessages.slice(-5).forEach((m) => {
             const el = document.createElement('div');
-            el.className = 'vs-chat-msg';
+            el.className = 'cinema-chat-msg';
             const n = document.createElement('span');
             n.className = 'vs-chat-name';
             n.textContent = (m.name || 'Oyuncu') + ':';
@@ -10053,7 +10226,7 @@
         }
 
         function pushCinemaChatMessage(name, text, id) {
-          const cleanText = String(text || '').trim().slice(0, 60);
+          const cleanText = String(text || '').trim().slice(0, 80);
           if (!cleanText) return;
           const msgId = id || (Date.now() + '_' + Math.random().toString(36).slice(2, 6));
           if (cinemaChatMessages.some((m) => m.id === msgId)) return;
@@ -10062,12 +10235,12 @@
             name: String(name || 'Oyuncu').trim().slice(0, 16),
             text: cleanText
           });
-          if (cinemaChatMessages.length > 3) cinemaChatMessages = cinemaChatMessages.slice(-3);
+          if (cinemaChatMessages.length > 5) cinemaChatMessages = cinemaChatMessages.slice(-5);
           renderCinemaChat();
           window.setTimeout(() => {
             cinemaChatMessages = cinemaChatMessages.filter((m) => m.id !== msgId);
             renderCinemaChat();
-          }, 3000);
+          }, 8000);
         }
 
         function buildCinemaSeatCard(idx, seatData) {
@@ -10163,14 +10336,17 @@
               '</div>';
             if (btnCinemaPause) btnCinemaPause.classList.add('hidden');
             if (btnCinemaResume) btnCinemaResume.classList.add('hidden');
+            if (btnCinemaOpenExternal) btnCinemaOpenExternal.classList.add('hidden');
             if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.add('hidden');
             return;
           }
 
+          const provider = String(currentCinemaVideo.provider || 'youtube');
           const vid = String(currentCinemaVideo.videoId);
+          const rawUrl = String(currentCinemaVideo.rawUrl || (provider === 'youtube' ? ('https://www.youtube.com/watch?v=' + vid) : vid));
           const isPlaying = currentCinemaVideo.isPlaying !== false;
           if (elCinemaModal) elCinemaModal.classList.toggle('cinema-lights-off', isPlaying);
-          const title = String(currentCinemaVideo.title || 'YouTube Videosu');
+          const title = String(currentCinemaVideo.title || 'Video');
           const byName = String(currentCinemaVideo.byName || 'Oyuncu');
           const pos = Math.floor(computeCinemaCurrentPos(currentCinemaVideo));
           const stamp = Number(currentCinemaVideo.updatedAt) || 0;
@@ -10181,6 +10357,13 @@
             elCinemaNowPlaying.textContent =
               (isPlaying ? '🎬 Oynatılıyor (' : '⏸ Duraklatıldı (') +
               formatCinemaTime(livePos) + '): ' + title + ' — (' + byName + ')';
+            if (btnCinemaOpenExternal) {
+              if (provider === 'youtube') {
+                btnCinemaOpenExternal.href = livePos > 0 ? (rawUrl + '&t=' + livePos + 's') : rawUrl;
+              } else {
+                btnCinemaOpenExternal.href = rawUrl;
+              }
+            }
           };
           updateNowPlayingText();
           if (isPlaying) {
@@ -10189,17 +10372,76 @@
 
           if (btnCinemaPause) btnCinemaPause.classList.toggle('hidden', !isPlaying);
           if (btnCinemaResume) btnCinemaResume.classList.toggle('hidden', isPlaying);
+          if (btnCinemaOpenExternal) btnCinemaOpenExternal.classList.remove('hidden');
           if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.remove('hidden');
 
-          // Hata 153 önlemi: enablejsapi / origin olmadan youtube-nocookie.com üzerinden aktif süreden başlat
-          const syncKey = vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
+          // Direkt MP4/WebM/OGG videolarında HTML5 <video> ile kesintisiz canlı senkronizasyon
+          if (provider === 'direct') {
+            const directKey = 'direct|' + vid;
+            let videoEl = document.getElementById('cinemaDirectVideo');
+            if (!videoEl || renderedCinemaSyncKey !== directKey) {
+              renderedCinemaSyncKey = directKey;
+              elCinemaScreenWrap.innerHTML = '';
+              videoEl = document.createElement('video');
+              videoEl.id = 'cinemaDirectVideo';
+              videoEl.src = vid;
+              videoEl.controls = true;
+              videoEl.playsInline = true;
+              videoEl.preload = 'auto';
+              videoEl.addEventListener('loadedmetadata', () => {
+                try {
+                  const target = computeCinemaCurrentPos(currentCinemaVideo);
+                  if (Number.isFinite(target) && target > 0) videoEl.currentTime = target;
+                  if (currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
+                    const p = videoEl.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                  }
+                } catch (e) {}
+              });
+              elCinemaScreenWrap.appendChild(videoEl);
+            } else {
+              try {
+                const target = computeCinemaCurrentPos(currentCinemaVideo);
+                if (Number.isFinite(target) && Math.abs((videoEl.currentTime || 0) - target) > 1.5) {
+                  videoEl.currentTime = target;
+                }
+                if (isPlaying) {
+                  const p = videoEl.play();
+                  if (p && typeof p.catch === 'function') p.catch(() => {});
+                } else {
+                  videoEl.pause();
+                }
+              } catch (e) {}
+            }
+            return;
+          }
+
+          // YouTube / Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe
+          const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
           if (renderedCinemaSyncKey !== syncKey) {
             renderedCinemaSyncKey = syncKey;
-            const startParam = pos > 0 ? ('&start=' + pos) : '';
-            const src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(vid) +
-              '?autoplay=' + (isPlaying ? '1' : '0') + '&rel=0&playsinline=1' + startParam;
-            elCinemaScreenWrap.innerHTML =
-              '<iframe id="cinemaYoutubeIframe" src="' + src + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+            let src = '';
+            if (provider === 'youtube') {
+              const startParam = pos > 0 ? ('&start=' + pos) : '';
+              src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(vid) +
+                '?autoplay=' + (isPlaying ? '1' : '0') + '&rel=0&playsinline=1' + startParam;
+            } else if (provider === 'dailymotion') {
+              src = 'https://geo.dailymotion.com/player.html?video=' + encodeURIComponent(vid) +
+                '&autoplay=' + (isPlaying ? 'true' : 'false') + (pos > 0 ? ('&startTime=' + pos) : '');
+            } else if (provider === 'vimeo') {
+              src = 'https://player.vimeo.com/video/' + encodeURIComponent(vid) +
+                '?autoplay=' + (isPlaying ? '1' : '0') + (pos > 0 ? ('#t=' + pos + 's') : '');
+            } else {
+              src = vid;
+            }
+            elCinemaScreenWrap.innerHTML = '';
+            const ifr = document.createElement('iframe');
+            ifr.id = 'cinemaYoutubeIframe';
+            ifr.src = src;
+            ifr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+            ifr.allowFullscreen = true;
+            ifr.referrerPolicy = 'strict-origin-when-cross-origin';
+            elCinemaScreenWrap.appendChild(ifr);
           }
         }
 
@@ -10240,6 +10482,7 @@
 
           if (elCinemaCodeBadge) elCinemaCodeBadge.classList.add('hidden');
           if (btnCinemaToggleUrl) btnCinemaToggleUrl.classList.add('hidden');
+          if (elCinemaChatWrap) elCinemaChatWrap.classList.add('hidden');
           if (elCinemaUrlRow) elCinemaUrlRow.classList.add('hidden');
           if (elCinemaActiveWrap) elCinemaActiveWrap.classList.add('hidden');
           if (elCinemaLobbyWrap) elCinemaLobbyWrap.classList.remove('hidden');
@@ -10267,6 +10510,7 @@
           if (elCinemaActiveWrap) elCinemaActiveWrap.classList.add('hidden');
           if (elCinemaCodeBadge) elCinemaCodeBadge.classList.add('hidden');
           if (btnCinemaToggleUrl) btnCinemaToggleUrl.classList.add('hidden');
+          if (elCinemaChatWrap) elCinemaChatWrap.classList.add('hidden');
           if (elCinemaUrlRow) elCinemaUrlRow.classList.add('hidden');
           if (elCinemaJoinCodeWrap) elCinemaJoinCodeWrap.classList.add('hidden');
           if (elCinemaLobbyStatus) elCinemaLobbyStatus.textContent = '';
@@ -10358,6 +10602,7 @@
               elCinemaCodeBadge.classList.remove('hidden');
             }
             if (btnCinemaToggleUrl) btnCinemaToggleUrl.classList.remove('hidden');
+            if (elCinemaChatWrap) elCinemaChatWrap.classList.remove('hidden');
             if (elCinemaUrlRow) elCinemaUrlRow.classList.add('hidden');
             if (elCinemaLobbyStatus) elCinemaLobbyStatus.textContent = '';
 
@@ -10426,17 +10671,30 @@
         if (btnCinemaLoadVideo) {
           btnCinemaLoadVideo.addEventListener('click', async () => {
             if (!activeCinemaRoomCode) return;
-            const vid = parseYouTubeVideoId(inpCinemaUrl ? inpCinemaUrl.value : '');
-            if (!vid) {
-              if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '⚠️ Geçerli bir YouTube video linki yapıştır!';
+            const parsed = parseCinemaVideoSource(inpCinemaUrl ? inpCinemaUrl.value : '');
+            if (!parsed) {
+              if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '⚠️ Geçerli bir video linki yapıştır! (YouTube, Dailymotion, Vimeo, Drive, OK.ru veya .mp4)';
               return;
             }
             if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🟡 Video yükleniyor...';
-            const title = await fetchYouTubeTitle(vid);
+            let title = parsed.label + ' Videosu';
+            if (parsed.provider === 'youtube') {
+              title = await fetchYouTubeTitle(parsed.videoId);
+            } else {
+              try {
+                const res = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(parsed.rawUrl));
+                if (res.ok) {
+                  const json = await res.json();
+                  if (json && json.title) title = String(json.title).trim();
+                }
+              } catch (e) {}
+            }
             const byName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             try {
               await set(ref(rtdb, CINEMA_ROOM_PATH + '/video'), {
-                videoId: vid,
+                provider: parsed.provider,
+                videoId: parsed.videoId,
+                rawUrl: parsed.rawUrl,
                 title: title,
                 byName: byName,
                 isPlaying: true,
@@ -10462,7 +10720,10 @@
         if (btnCinemaPause) {
           btnCinemaPause.addEventListener('click', async () => {
             if (!activeCinemaRoomCode || !currentCinemaVideo || !currentCinemaVideo.videoId) return;
-            const currentPos = computeCinemaCurrentPos(currentCinemaVideo);
+            const directEl = document.getElementById('cinemaDirectVideo');
+            const currentPos = (currentCinemaVideo.provider === 'direct' && directEl && Number.isFinite(directEl.currentTime))
+              ? directEl.currentTime
+              : computeCinemaCurrentPos(currentCinemaVideo);
             const byName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             try {
               await update(ref(rtdb, CINEMA_ROOM_PATH + '/video'), {
@@ -10502,7 +10763,7 @@
           elCinemaChatForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!inpCinemaChat || !activeCinemaRoomCode) return;
-            const txt = inpCinemaChat.value.trim().slice(0, 60);
+            const txt = inpCinemaChat.value.trim().slice(0, 80);
             if (!txt) return;
             const name = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
@@ -11767,9 +12028,11 @@
           }
           if (elFriendsDmMessages) elFriendsDmMessages.innerHTML = '<div class="cafe-empty">Mesajlar yükleniyor...</div>';
 
-          // Eğer iki kullanıcı da önceki oturumdan çıkmışsa eski sohbeti temizle, sonra kendi aktifliğimizi yaz
-          await cleanupEmptyDmIfBothOffline(dmId);
-          await registerDmPresence(dmId);
+          // Bu oturumda bu DM için ilk açılışsa boş eski sohbeti temizleyip aktifliği kaydet
+          if (!activeDmPresenceSet.has(dmId)) {
+            await cleanupEmptyDmIfBothOffline(dmId);
+            registerDmPresence(dmId);
+          }
 
           if (typeof unsubActiveDm === 'function') {
             try { unsubActiveDm(); } catch (e) {}
@@ -11779,12 +12042,10 @@
           unsubActiveDm = onValue(ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/messages'), (snap) => {
             if (!activeDmPartner || activeDmPartner.dmId !== dmId || !elFriendsDmMessages) return;
             const raw = snap.val() || {};
+            // Firebase push anahtarları sunucu saatine göre kronolojiktir (ASCII sırası ile cihaz saati farkını önler)
             const msgs = Object.keys(raw)
               .map((k) => Object.assign({ key: k }, raw[k]))
-              .sort((a, b) => {
-                const diff = (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
-                return diff !== 0 ? diff : String(a.key || '').localeCompare(String(b.key || ''));
-              });
+              .sort((a, b) => (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
 
             if (msgs.length === 0) {
               elFriendsDmMessages.innerHTML = '<div class="cafe-empty">Henüz mesaj yok. İlk mesajı gönder!</div>';
@@ -11807,6 +12068,9 @@
               elFriendsDmMessages.appendChild(bub);
             });
             elFriendsDmMessages.scrollTop = elFriendsDmMessages.scrollHeight;
+            window.requestAnimationFrame(() => {
+              if (elFriendsDmMessages) elFriendsDmMessages.scrollTop = elFriendsDmMessages.scrollHeight;
+            });
 
             // O anda bu kullanıcıyla özel mesaj ekranındaysak gelen DM bildirimini temizle
             const notifKey = 'dm_' + partnerUid;
@@ -11816,7 +12080,7 @@
 
             const lastMsg = msgs[msgs.length - 1];
             if (lastMsg) {
-              socialDmSummaries[dmId] = { lastText: lastMsg.text || '', updatedAt: lastMsg.createdAt || Date.now() };
+              socialDmSummaries[dmId] = { lastText: lastMsg.text || '', updatedAt: lastMsg.createdAt || getSyncedNow() };
               renderDmThreadsList();
             }
           });
@@ -12014,26 +12278,28 @@
 
             const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const dmId = activeDmPartner.dmId;
-            const now = Date.now();
+            const partnerUid = activeDmPartner.uid;
+            const now = getSyncedNow();
             try {
-              await registerDmPresence(dmId);
+              if (!activeDmPresenceSet.has(dmId)) registerDmPresence(dmId);
               const msgRef = push(ref(rtdb, SOCIAL_BASE + '/dms/' + dmId + '/messages'));
-              await set(msgRef, {
+              // Mesajı beklemeden anında yaz; bildirimi paralel gönder
+              const msgPromise = set(msgRef, {
                 fromUid: socialUid,
                 fromName: myName,
                 text: text,
                 createdAt: now
               });
-              // Karşı tarafın bildirimlerine özel mesaj bildirimi gönder
               const notifKey = 'dm_' + socialUid;
-              await set(ref(rtdb, SOCIAL_BASE + '/notifications/' + activeDmPartner.uid + '/' + notifKey), {
+              set(ref(rtdb, SOCIAL_BASE + '/notifications/' + partnerUid + '/' + notifKey), {
                 type: 'dm',
                 fromUid: socialUid,
                 fromName: myName,
                 dmId: dmId,
                 text: text,
                 createdAt: now
-              });
+              }).catch(() => {});
+              await msgPromise;
             } catch (err) {
               if (typeof window.showToast === 'function') window.showToast('🔴 Mesaj gönderilemedi.', '', 1800);
             }
