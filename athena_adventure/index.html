@@ -1625,6 +1625,101 @@
       border-radius: 12px;
       overflow: hidden;
     }
+
+    /* UNO OYUNU */
+    .uno-panel {
+      width: 100%;
+      max-width: 820px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(14, 34, 28, 0.97), rgba(9, 20, 28, 0.98));
+      border: 2px solid rgba(52, 211, 153, 0.55);
+      border-radius: 26px;
+      padding: 16px 18px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      color: #ecfdf5;
+      text-align: center;
+    }
+    .uno-rules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      text-align: left;
+      margin: 8px 0 12px;
+    }
+    @media (max-width: 560px) {
+      .uno-rules-grid { grid-template-columns: 1fr; }
+    }
+    .uno-rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.74rem;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .uno-rule-item input { margin-top: 2px; accent-color: #10b981; }
+    .uno-rule-item b { color: #a7f3d0; display: block; font-size: 0.76rem; }
+    .uno-table {
+      background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.22), rgba(6, 78, 59, 0.35));
+      border: 2px solid rgba(52, 211, 153, 0.35);
+      border-radius: 20px;
+      padding: 12px;
+      margin: 10px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .uno-card {
+      width: 54px;
+      height: 78px;
+      border-radius: 10px;
+      border: 2.5px solid #fff;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.05rem;
+      color: #fff;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .uno-card:hover { transform: translateY(-6px); filter: brightness(1.08); }
+    .uno-card.unplayable { opacity: 0.48; cursor: not-allowed; transform: none; }
+    .uno-card.red { background: linear-gradient(155deg, #ef4444, #b91c1c); }
+    .uno-card.blue { background: linear-gradient(155deg, #3b82f6, #1d4ed8); }
+    .uno-card.green { background: linear-gradient(155deg, #22c55e, #15803d); }
+    .uno-card.yellow { background: linear-gradient(155deg, #facc15, #ca8a04); color: #1c1917; }
+    .uno-card.wild { background: conic-gradient(#ef4444 0 90deg, #3b82f6 90deg 180deg, #22c55e 180deg 270deg, #facc15 270deg 360deg); text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
+    .uno-card-mini { font-size: 0.62rem; position: absolute; top: 3px; left: 5px; }
+    .uno-hand {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      padding: 8px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      min-height: 92px;
+    }
+    .uno-color-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
   </style>
 </head>
 <body>
@@ -1768,6 +1863,7 @@
             <button type="button" class="btn-ghost hidden" id="btnProfileModal" title="Profilim" style="border-color:#ff85b3;color:#ffe0f0">📊 Profil</button>
             <button type="button" class="btn-ghost hidden" id="btnCafeModal" title="Café Sohbet" style="border-color:#d4a373;color:#faedcd">☕ Café</button>
             <button type="button" class="btn-ghost hidden" id="btnMusicRoomModal" title="Müzik Odası" style="border-color:#a78bfa;color:#ede9fe">🎵 Müzik Odası</button>
+            <button type="button" class="btn-ghost hidden" id="btnUnoModal" title="UNO Oyunu" style="border-color:#34d399;color:#d1fae5">🃏 UNO</button>
             <button type="button" class="btn-ghost" id="btnAccountModal" title="Hesap / Bulut Kayıt" style="border-color:#ffd43b;color:#fff3bf">👤 Hesap</button>
             <button type="button" class="btn-ghost" id="btnVsModal" title="Arkadaşınla Rekabetçi" style="border-color:#7dd3fc;color:#e0f2fe">⚔️ Rekabetçi</button>
             <button type="button" class="btn-ghost" id="btnTestMode" title="Test Modunu Aç/Kapat">🧪 Test Modu: Kapalı</button>
@@ -2024,23 +2120,9 @@
             <div style="font-size:0.72rem;font-weight:800;color:#bae6fd;text-transform:uppercase">Toplam Puan</div>
             <div id="profileTotalPoints" style="font-size:1.45rem;font-weight:900;color:#7dd3fc;margin-top:2px">⭐ 0</div>
           </div>
-        </div>
-
-        <div style="background:rgba(0,0,0,0.26);border:1.5px solid rgba(255,255,255,0.14);border-radius:16px;padding:12px;margin-bottom:14px;text-align:left">
-          <div style="font-size:0.76rem;font-weight:900;color:#ffd8e8;text-transform:uppercase;margin-bottom:8px;text-align:center">🏆 En Yüksek Rekorlar</div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;font-size:0.78rem;font-weight:800">
-            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:7px">
-              <div style="color:#69db7c">Souris</div>
-              <div id="profileBestSouris" style="color:#fff;font-size:0.95rem;margin-top:2px">0</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:7px">
-              <div style="color:#ff85b3">Athena</div>
-              <div id="profileBestAthena" style="color:#fff;font-size:0.95rem;margin-top:2px">0</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:7px">
-              <div style="color:#ff4d6d">Maliketh</div>
-              <div id="profileBestMaliketh" style="color:#fff;font-size:0.95rem;margin-top:2px">0</div>
-            </div>
+          <div style="grid-column:1 / -1;background:rgba(52,211,153,0.12);border:1.5px solid rgba(52,211,153,0.45);border-radius:16px;padding:12px">
+            <div style="font-size:0.72rem;font-weight:800;color:#a7f3d0;text-transform:uppercase">Uno Puanı</div>
+            <div id="profileUnoPoints" style="font-size:1.45rem;font-weight:900;color:#6ee7b7;margin-top:2px">🃏 0</div>
           </div>
         </div>
 
@@ -2118,9 +2200,24 @@
     <div id="musicRoomModal" class="overlay hidden">
       <div class="music-room-panel">
         <div class="music-room-header">
-          <div class="music-room-title">🎵 Müzik Odası</div>
+          <div class="music-room-title">🎵 Müzik Odası <span id="musicRoomCodeBadge" class="hidden" style="font-size:0.78rem;padding:2px 9px;border-radius:999px;background:rgba(125,211,252,0.18);border:1px solid rgba(125,211,252,0.55);color:#e0f2fe;vertical-align:middle;margin-left:6px;">Kod: ----</span></div>
           <div class="music-room-badge">👥 <span id="musicRoomCount">0</span>/4 Koltuk</div>
         </div>
+        <!-- Müzik Odası Giriş Lobisi: Oda Kur / Odaya Katıl -->
+        <div id="musicLobbyWrap" style="display:flex;flex-direction:column;gap:10px;padding:16px 12px;margin-bottom:10px;background:rgba(0,0,0,0.28);border:1.5px solid rgba(167,139,250,0.42);border-radius:18px;">
+          <div style="font-size:0.86rem;font-weight:800;color:#e9d5ff;">4 haneli kodla yeni bir müzik odası kur veya arkadaşının odasına katıl!</div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="btnMusicCreateRoom" style="padding:10px 22px;font-size:0.9rem;">🏠 Oda Kur</button>
+            <button type="button" class="btn-primary green" id="btnMusicShowJoin" style="padding:10px 22px;font-size:0.9rem;">🔑 Odaya Katıl</button>
+          </div>
+          <div id="musicJoinCodeWrap" class="hidden" style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:4px;padding:10px;border-radius:14px;background:rgba(0,0,0,0.28);border:1.5px solid rgba(105,219,124,0.45);">
+            <input type="text" id="musicRoomCodeInput" maxlength="4" inputmode="numeric" placeholder="4 haneli kod" style="width:150px;padding:10px 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.28);background:rgba(0,0,0,0.4);color:#fff;font-size:1rem;font-weight:900;text-align:center;outline:none;" />
+            <button type="button" class="btn-primary green" id="btnMusicJoinRoom" style="padding:10px 20px;font-size:0.9rem;">Katıl</button>
+          </div>
+          <div id="musicLobbyStatus" style="font-size:0.8rem;font-weight:800;color:#fde68a;min-height:18px;"></div>
+        </div>
+        <!-- Aktif Müzik Odası İçeriği -->
+        <div id="musicRoomActiveWrap" class="hidden">
         <div class="music-seats-grid" id="musicSeatsGrid"></div>
         <div class="music-spotify-box">
           <div class="music-spotify-controls">
@@ -2147,7 +2244,98 @@
             <button type="submit" id="musicChatSend" style="padding:7px 14px;border-radius:999px;border:1.5px solid rgba(167,139,250,0.6);background:rgba(124,58,237,0.75);color:#fff;font-size:0.76rem;font-weight:900;cursor:pointer;">Gönder</button>
           </form>
         </div>
+        </div>
         <button type="button" class="btn-ghost" id="btnCloseMusicRoom" style="min-width:140px;justify-content:center;">Odadan Çık</button>
+      </div>
+    </div>
+
+    <!-- UNO ODASI MODAL -->
+    <div id="unoModal" class="overlay hidden">
+      <div class="uno-panel">
+        <div class="music-room-header">
+          <div class="music-room-title" style="color:#a7f3d0;">🃏 UNO <span id="unoRoomCodeBadge" class="hidden" style="font-size:0.78rem;padding:2px 9px;border-radius:999px;background:rgba(52,211,153,0.18);border:1px solid rgba(52,211,153,0.55);color:#d1fae5;vertical-align:middle;margin-left:6px;">Kod: ----</span></div>
+          <div class="music-room-badge" style="border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.18);color:#d1fae5;">👥 <span id="unoRoomCount">0</span>/4 Sandalye</div>
+        </div>
+
+        <!-- UNO Lobi: Oda Kur / Katıl -->
+        <div id="unoLobbyWrap" style="display:flex;flex-direction:column;gap:10px;padding:14px;background:rgba(0,0,0,0.28);border:1.5px solid rgba(52,211,153,0.38);border-radius:18px;margin-bottom:10px;">
+          <div style="font-size:0.86rem;font-weight:800;color:#d1fae5;">4 haneli kodla UNO odası kur veya arkadaşının odasına katıl!</div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn-primary green" id="btnUnoCreateRoom" style="padding:10px 22px;font-size:0.9rem;">🏠 Oda Kur</button>
+            <button type="button" class="btn-primary" id="btnUnoShowJoin" style="padding:10px 22px;font-size:0.9rem;">🔑 Odaya Katıl</button>
+          </div>
+          <div id="unoJoinCodeWrap" class="hidden" style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:4px;padding:10px;border-radius:14px;background:rgba(0,0,0,0.28);border:1.5px solid rgba(52,211,153,0.45);">
+            <input type="text" id="unoRoomCodeInput" maxlength="4" inputmode="numeric" placeholder="4 haneli kod" style="width:150px;padding:10px 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.28);background:rgba(0,0,0,0.4);color:#fff;font-size:1rem;font-weight:900;text-align:center;outline:none;" />
+            <button type="button" class="btn-primary green" id="btnUnoJoinRoom" style="padding:10px 20px;font-size:0.9rem;">Katıl</button>
+          </div>
+          <div id="unoLobbyStatus" style="font-size:0.8rem;font-weight:800;color:#fde68a;min-height:18px;"></div>
+        </div>
+
+        <!-- UNO Aktif Oda -->
+        <div id="unoRoomActiveWrap" class="hidden">
+          <div class="music-seats-grid" id="unoSeatsGrid"></div>
+
+          <!-- Kurallar (Sadece oda kurucu değiştirir; seçilmezse Klasik UNO) -->
+          <div id="unoRulesBox" style="background:rgba(0,0,0,0.28);border:1.5px solid rgba(52,211,153,0.35);border-radius:16px;padding:10px 12px;margin-bottom:10px;">
+            <div style="font-size:0.78rem;font-weight:900;color:#6ee7b7;text-transform:uppercase;">⚙️ Oda Kuralları (Hiçbiri seçilmezse Klasik UNO)</div>
+            <div class="uno-rules-grid">
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleNoChallenge" /><span><b>No Challenge</b>+4 kartına itiraz (challenge) hakkını kapatır.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleNoAction" /><span><b>No Action</b>Desteyi yalnızca sayı ve joker kartlarla sınırlar.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleCleanFinish" /><span><b>Clean Finish</b>Son kartın sayı kartı olmasını şart koşar.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleNoCombo" /><span><b>No Combo</b>Kart çekmeyi engelleyen komboları kapatır.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleSuperCombo" /><span><b>Super Combo</b>Üzerinde + olan her kartla çekme cezasını bloklar.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleHell" /><span><b>Hell</b>Aksiyon kartlarını renk fark etmeden üst üste at.</span></label>
+              <label class="uno-rule-item"><input type="checkbox" id="unoRuleSatisfaction" /><span><b>Satisfaction</b>Oynanabilir kart bulana kadar desteden çekmeye zorlar.</span></label>
+              <div class="uno-rule-item" style="cursor:default;">
+                <span><b>Mini / Maxi</b>
+                  <select id="unoRuleHandSize" style="margin-top:3px;background:#0f172a;color:#fff;border:1px solid rgba(52,211,153,0.5);border-radius:8px;padding:2px 6px;font-size:0.74rem;font-weight:800;">
+                    <option value="classic">Klasik (7 Kart)</option>
+                    <option value="mini">Mini (4 Kart)</option>
+                    <option value="maxi">Maxi (9 Kart)</option>
+                  </select>
+                </span>
+              </div>
+            </div>
+            <button type="button" class="btn-primary green hidden" id="btnUnoStartGame" style="padding:9px 24px;font-size:0.9rem;">Oyunu Başlat 🃏</button>
+          </div>
+
+          <!-- Aktif Oyun Masası -->
+          <div id="unoGameArea" class="hidden">
+            <div id="unoStatusBar" style="font-size:0.86rem;font-weight:900;color:#fde68a;margin-bottom:6px;">Sıra bekleniyor...</div>
+            <div class="uno-table">
+              <div style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:0.68rem;font-weight:800;color:#a7f3d0;margin-bottom:4px;">Deste</div>
+                  <button type="button" class="uno-card" id="btnUnoDraw" style="background:linear-gradient(155deg,#1e293b,#0f172a);border-color:#94a3b8;font-size:0.82rem;">ÇEK<br/>+</button>
+                </div>
+                <div>
+                  <div style="font-size:0.68rem;font-weight:800;color:#a7f3d0;margin-bottom:4px;">Ortadaki Kart</div>
+                  <div id="unoTopCardWrap"></div>
+                </div>
+                <div style="text-align:left;font-size:0.78rem;font-weight:800;">
+                  <div>Aktif Renk: <span id="unoActiveColorBadge">-</span></div>
+                  <div>Bekleyen Ceza: <span id="unoPendingDraw" style="color:#fca5a5;">0</span></div>
+                  <div>Yön: <span id="unoDirectionBadge">➡️</span></div>
+                </div>
+              </div>
+              <div id="unoChallengeWrap" class="hidden" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn-primary dark" id="btnUnoChallenge" style="padding:7px 14px;font-size:0.8rem;">⚠️ +4'e İtiraz Et!</button>
+                <button type="button" class="btn-ghost" id="btnUnoAcceptDraw" style="padding:7px 14px;font-size:0.8rem;">Kabul Et ve Çek</button>
+              </div>
+              <div id="unoColorPickerWrap" class="hidden" style="display:flex;gap:10px;justify-content:center;align-items:center;">
+                <span style="font-size:0.8rem;font-weight:900;">Renk Seç:</span>
+                <button type="button" class="uno-color-btn" data-color="red" style="background:#ef4444;"></button>
+                <button type="button" class="uno-color-btn" data-color="blue" style="background:#3b82f6;"></button>
+                <button type="button" class="uno-color-btn" data-color="green" style="background:#22c55e;"></button>
+                <button type="button" class="uno-color-btn" data-color="yellow" style="background:#facc15;"></button>
+              </div>
+            </div>
+            <div style="font-size:0.76rem;font-weight:900;color:#a7f3d0;margin-bottom:4px;">Senin Elin (<span id="unoMyCardCount">0</span> kart)</div>
+            <div class="uno-hand" id="unoMyHand"></div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-ghost" id="btnCloseUno" style="margin-top:10px;min-width:140px;justify-content:center;">Odadan Çık</button>
       </div>
     </div>
 
@@ -2370,6 +2558,7 @@
         data: {
           best: { souris: 0, athena: 0, black_maliketh: 0 },
           totalPointsEarned: 0,
+          unoPoints: 0,
           unlocked: { souris: true, athena: false, black_maliketh: false },
           sourisName: 'Misafir',
           sourisAvatar: '',
@@ -2457,6 +2646,9 @@
           }
           if (typeof parsed.totalPointsEarned === 'number') {
             this.data.totalPointsEarned = Math.max(this.data.totalPointsEarned || 0, Math.max(0, parsed.totalPointsEarned));
+          }
+          if (typeof parsed.unoPoints === 'number') {
+            this.data.unoPoints = Math.max(this.data.unoPoints || 0, Math.max(0, parsed.unoPoints));
           }
           if (parsed.unlocked && typeof parsed.unlocked === 'object') {
             this.data.unlocked.souris = true;
@@ -2569,6 +2761,7 @@
           this.data = {
             best: { souris: 0, athena: 0, black_maliketh: 0 },
             totalPointsEarned: 0,
+            unoPoints: 0,
             unlocked: { souris: true, athena: true, black_maliketh: false },
             sourisName: 'Misafir',
             sourisAvatar: '',
@@ -6164,8 +6357,10 @@
           dom.btnProfileModal.classList.toggle('hidden', !isLoggedIn);
           if (dom.btnCafeModal) dom.btnCafeModal.classList.toggle('hidden', !isLoggedIn);
           if (dom.btnMusicRoomModal) dom.btnMusicRoomModal.classList.toggle('hidden', !isLoggedIn);
+          if (dom.btnUnoModal) dom.btnUnoModal.classList.toggle('hidden', !isLoggedIn);
           if (!isLoggedIn && dom.cafeModal) dom.cafeModal.classList.add('hidden');
           if (!isLoggedIn && dom.musicRoomModal) dom.musicRoomModal.classList.add('hidden');
+          if (!isLoggedIn && dom.unoModal) dom.unoModal.classList.add('hidden');
         }
 
         if (dom.cardAbilDoubleJump) {
@@ -6366,6 +6561,7 @@
         const totalCheese = (Number(data.sourisTotalCheese) || 0) + (Number(data.athenaTotalCheese) || 0);
         if (dom.profileTotalCheese) dom.profileTotalCheese.textContent = '🧀 ' + fmtTR(totalCheese);
         if (dom.profileTotalPoints) dom.profileTotalPoints.textContent = '⭐ ' + fmtTR(Number(data.totalPointsEarned) || 0);
+        if (dom.profileUnoPoints) dom.profileUnoPoints.textContent = '🃏 ' + fmtTR(Number(data.unoPoints) || 0);
         const best = data.best || {};
         if (dom.profileBestSouris) dom.profileBestSouris.textContent = fmtTR(best.souris || 0);
         if (dom.profileBestAthena) dom.profileBestAthena.textContent = fmtTR(best.athena || 0);
@@ -6769,7 +6965,7 @@
           'btnBrake', 'btnFireball', 'fireballText', 'btnSnowflake', 'snowflakeText', 'btnIceTriangle', 'iceTriangleText',
           'btnGhost', 'ghostText', 'controlHint', 'vsChatWrap', 'vsChatMessages', 'vsChatForm', 'vsChatInput', 'vsChatSend',
           'introOverlay', 'btnIntroStart', 'btnAbout', 'aboutModal', 'btnCloseAbout',
-          'selectOverlay', 'btnProfileModal', 'btnCafeModal', 'btnMusicRoomModal', 'btnAccountModal', 'btnVsModal', 'btnTestMode',
+          'selectOverlay', 'btnProfileModal', 'btnCafeModal', 'btnMusicRoomModal', 'btnUnoModal', 'btnAccountModal', 'btnVsModal', 'btnTestMode',
           'btnReplayIntro', 'btnMuteSelect', 'btnFsSelect',
           'cardSouris', 'previewSouris', 'cardNameSouris', 'titleSouris', 'bestSouris', 'btnSourisShop',
           'cardAthena', 'previewAthena', 'titleAthena', 'athenaUnlockedInfo', 'bestAthena', 'totalCheeseAthena',
@@ -6789,10 +6985,11 @@
           'btnVsStartMatch', 'btnVsLeave',
           'accountModal', 'btnCloseAccount',
           'profileModal', 'profileAvatarPreview', 'profileMousePreview', 'profileAvatarControls', 'profileAvatarInput',
-          'btnRemoveAvatar', 'profileUsername', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints',
+          'btnRemoveAvatar', 'profileUsername', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
           'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
           'cafeModal',
           'musicRoomModal',
+          'unoModal',
           'reviveOverlay', 'reviveCountdown', 'reviveProgressFill', 'btnReviveContinue', 'btnReviveDecline',
           'gameOverOverlay', 'goCharName', 'goCharTitle', 'goScore', 'goBest', 'goCheeses', 'goUnlockMsg', 'btnRestart', 'btnGoMenu',
           'toast'
@@ -8002,6 +8199,15 @@
         const btnMusicModal = document.getElementById('btnMusicRoomModal');
         const btnCloseMusic = document.getElementById('btnCloseMusicRoom');
         const elMusicCount = document.getElementById('musicRoomCount');
+        const elMusicCodeBadge = document.getElementById('musicRoomCodeBadge');
+        const elMusicLobbyWrap = document.getElementById('musicLobbyWrap');
+        const elMusicActiveWrap = document.getElementById('musicRoomActiveWrap');
+        const btnMusicCreateRoom = document.getElementById('btnMusicCreateRoom');
+        const btnMusicShowJoin = document.getElementById('btnMusicShowJoin');
+        const elMusicJoinCodeWrap = document.getElementById('musicJoinCodeWrap');
+        const inpMusicRoomCode = document.getElementById('musicRoomCodeInput');
+        const btnMusicJoinRoom = document.getElementById('btnMusicJoinRoom');
+        const elMusicLobbyStatus = document.getElementById('musicLobbyStatus');
         const elMusicSeatsGrid = document.getElementById('musicSeatsGrid');
         const btnOpenSpotify = document.getElementById('btnOpenSpotifyInput');
         const btnNextQueue = document.getElementById('btnNextQueueMusic');
@@ -8018,7 +8224,8 @@
         const elMusicChatForm = document.getElementById('musicChatForm');
         const inpMusicChat = document.getElementById('musicChatInput');
 
-        let MUSIC_ROOM_PATH = 'music_room';
+        let activeMusicRoomCode = '';
+        let MUSIC_ROOM_PATH = 'music_rooms/0000';
         const MAX_MUSIC_SEATS = 4;
         const MAX_MUSIC_QUEUE = 3;
         let mySeatIndex = -1;
@@ -8306,16 +8513,44 @@
           musicChatMessages = [];
           lastMusicChatId = '';
           renderMusicChat();
+          activeMusicRoomCode = '';
+          if (elMusicCodeBadge) elMusicCodeBadge.classList.add('hidden');
+          if (elMusicActiveWrap) elMusicActiveWrap.classList.add('hidden');
+          if (elMusicLobbyWrap) elMusicLobbyWrap.classList.remove('hidden');
+          if (elMusicJoinCodeWrap) elMusicJoinCodeWrap.classList.add('hidden');
+          if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '';
+          if (elMusicCount) elMusicCount.textContent = '0';
           if (elMusicModal) elMusicModal.classList.add('hidden');
           if (elSpotifyForm) elSpotifyForm.classList.add('hidden');
         }
 
-        async function enterMusicRoom() {
+        function openMusicLobby() {
           if (!isRealAccount(currentUser)) {
             if (typeof window.showToast === 'function') window.showToast('🔒 Müzik Odasına girmek için lütfen hesabınla giriş yap.', '', 2600);
             return;
           }
           if (elMusicModal) elMusicModal.classList.remove('hidden');
+          if (elMusicLobbyWrap) elMusicLobbyWrap.classList.remove('hidden');
+          if (elMusicActiveWrap) elMusicActiveWrap.classList.add('hidden');
+          if (elMusicCodeBadge) elMusicCodeBadge.classList.add('hidden');
+          if (elMusicJoinCodeWrap) elMusicJoinCodeWrap.classList.add('hidden');
+          if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '';
+          if (elMusicCount) elMusicCount.textContent = '0';
+        }
+
+        async function enterMusicRoom(code) {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 Müzik Odasına girmek için lütfen hesabınla giriş yap.', '', 2600);
+            return;
+          }
+          const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (cleanCode.length !== 4) {
+            if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!';
+            return;
+          }
+          activeMusicRoomCode = cleanCode;
+          MUSIC_ROOM_PATH = 'music_rooms/' + cleanCode;
+          if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '🟡 Odaya bağlanılıyor...';
           if (elNowPlaying) elNowPlaying.textContent = '🟡 Müzik Odasına bağlanılıyor...';
           renderMusicSeats({});
           try {
@@ -8323,9 +8558,8 @@
             try {
               seatsSnap = await get(ref(rtdb, MUSIC_ROOM_PATH + '/seats'));
             } catch (readErr) {
-              if (isPermDeniedErr(readErr) && MUSIC_ROOM_PATH === 'music_room') {
-                // music_room kuralı kapalıysa açık olan vs_rooms altına geç
-                MUSIC_ROOM_PATH = 'vs_rooms/music_room';
+              if (isPermDeniedErr(readErr) && MUSIC_ROOM_PATH.indexOf('music_rooms/') === 0) {
+                MUSIC_ROOM_PATH = 'vs_rooms/music_' + cleanCode;
                 seatsSnap = await get(ref(rtdb, MUSIC_ROOM_PATH + '/seats'));
               } else {
                 throw readErr;
@@ -8339,7 +8573,7 @@
               if (!s && freeIdx === -1) freeIdx = i;
             }
             if (freeIdx === -1) {
-              if (elMusicModal) elMusicModal.classList.add('hidden');
+              if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '🚫 Bu oda dolu! (Maksimum 4 kişi)';
               if (typeof window.showToast === 'function') window.showToast('🚫 Oda dolu! (Maksimum 4 kişi)', '', 2600);
               return;
             }
@@ -8360,14 +8594,22 @@
             try {
               await set(mySeatRef, seatPayload);
             } catch (writeErr) {
-              if (isPermDeniedErr(writeErr) && MUSIC_ROOM_PATH === 'music_room') {
-                MUSIC_ROOM_PATH = 'vs_rooms/music_room';
+              if (isPermDeniedErr(writeErr) && MUSIC_ROOM_PATH.indexOf('music_rooms/') === 0) {
+                MUSIC_ROOM_PATH = 'vs_rooms/music_' + cleanCode;
                 await set(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex), seatPayload);
               } else {
                 throw writeErr;
               }
             }
             try { onDisconnect(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex)).remove(); } catch (e) {}
+
+            if (elMusicLobbyWrap) elMusicLobbyWrap.classList.add('hidden');
+            if (elMusicActiveWrap) elMusicActiveWrap.classList.remove('hidden');
+            if (elMusicCodeBadge) {
+              elMusicCodeBadge.textContent = 'Kod: ' + cleanCode;
+              elMusicCodeBadge.classList.remove('hidden');
+            }
+            if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '';
 
             unsubMusicRoom = onValue(
               ref(rtdb, MUSIC_ROOM_PATH),
@@ -8382,18 +8624,46 @@
                 }
               },
               (err) => {
-                const code = (err && err.code) ? ' [' + err.code + ']' : '';
-                if (elNowPlaying) elNowPlaying.textContent = '🔴 Bağlantı hatası' + code;
+                const codeErr = (err && err.code) ? ' [' + err.code + ']' : '';
+                if (elNowPlaying) elNowPlaying.textContent = '🔴 Bağlantı hatası' + codeErr;
               }
             );
           } catch (e) {
-            const code = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
-            if (elNowPlaying) elNowPlaying.textContent = '🔴 Odaya girilemedi' + code;
-            if (typeof window.showToast === 'function') window.showToast('🔴 Müzik Odası bağlantı hatası' + code, '', 2800);
+            const codeErr = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
+            if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '🔴 Odaya girilemedi' + codeErr;
+            if (elNowPlaying) elNowPlaying.textContent = '🔴 Odaya girilemedi' + codeErr;
+            if (typeof window.showToast === 'function') window.showToast('🔴 Müzik Odası bağlantı hatası' + codeErr, '', 2800);
           }
         }
 
-        if (btnMusicModal) btnMusicModal.addEventListener('click', () => enterMusicRoom());
+        if (btnMusicModal) btnMusicModal.addEventListener('click', () => openMusicLobby());
+        if (btnMusicCreateRoom) {
+          btnMusicCreateRoom.addEventListener('click', () => {
+            const randomCode = String(Math.floor(1000 + Math.random() * 9000));
+            enterMusicRoom(randomCode);
+          });
+        }
+        if (btnMusicShowJoin) {
+          btnMusicShowJoin.addEventListener('click', () => {
+            if (elMusicJoinCodeWrap) elMusicJoinCodeWrap.classList.toggle('hidden');
+            if (inpMusicRoomCode && elMusicJoinCodeWrap && !elMusicJoinCodeWrap.classList.contains('hidden')) {
+              inpMusicRoomCode.focus();
+            }
+          });
+        }
+        if (btnMusicJoinRoom) {
+          btnMusicJoinRoom.addEventListener('click', () => {
+            enterMusicRoom(inpMusicRoomCode ? inpMusicRoomCode.value : '');
+          });
+        }
+        if (inpMusicRoomCode) {
+          inpMusicRoomCode.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              enterMusicRoom(inpMusicRoomCode.value);
+            }
+          });
+        }
         if (btnCloseMusic) btnCloseMusic.addEventListener('click', () => leaveMusicRoom());
         if (btnOpenSpotify) {
           btnOpenSpotify.addEventListener('click', () => {
@@ -8496,6 +8766,558 @@
                 }).catch(() => {});
               }, 3000);
             } catch (err) {}
+          });
+        }
+
+        // ===================================================================
+        // UNO OYUNU — 4 SANDALYE, ODA KUR/KATIL & TRANSFORMİCE KURALLARI
+        // ===================================================================
+        const elUnoModal = document.getElementById('unoModal');
+        const btnUnoModal = document.getElementById('btnUnoModal');
+        const btnCloseUno = document.getElementById('btnCloseUno');
+        const elUnoRoomBadge = document.getElementById('unoRoomCodeBadge');
+        const elUnoRoomCount = document.getElementById('unoRoomCount');
+        const elUnoLobbyWrap = document.getElementById('unoLobbyWrap');
+        const elUnoActiveWrap = document.getElementById('unoRoomActiveWrap');
+        const btnUnoCreate = document.getElementById('btnUnoCreateRoom');
+        const btnUnoShowJoin = document.getElementById('btnUnoShowJoin');
+        const elUnoJoinWrap = document.getElementById('unoJoinCodeWrap');
+        const inpUnoCode = document.getElementById('unoRoomCodeInput');
+        const btnUnoJoin = document.getElementById('btnUnoJoinRoom');
+        const elUnoLobbyStatus = document.getElementById('unoLobbyStatus');
+        const elUnoSeatsGrid = document.getElementById('unoSeatsGrid');
+        const elUnoRulesBox = document.getElementById('unoRulesBox');
+        const btnUnoStart = document.getElementById('btnUnoStartGame');
+        const elUnoGameArea = document.getElementById('unoGameArea');
+        const elUnoStatusBar = document.getElementById('unoStatusBar');
+        const btnUnoDraw = document.getElementById('btnUnoDraw');
+        const elUnoTopWrap = document.getElementById('unoTopCardWrap');
+        const elUnoColorBadge = document.getElementById('unoActiveColorBadge');
+        const elUnoPendingDraw = document.getElementById('unoPendingDraw');
+        const elUnoDirBadge = document.getElementById('unoDirectionBadge');
+        const elUnoChallengeWrap = document.getElementById('unoChallengeWrap');
+        const btnUnoChallenge = document.getElementById('btnUnoChallenge');
+        const btnUnoAcceptDraw = document.getElementById('btnUnoAcceptDraw');
+        const elUnoColorPicker = document.getElementById('unoColorPickerWrap');
+        const elUnoMyCount = document.getElementById('unoMyCardCount');
+        const elUnoMyHand = document.getElementById('unoMyHand');
+
+        const unoRuleIds = {
+          noChallenge: document.getElementById('unoRuleNoChallenge'),
+          noAction: document.getElementById('unoRuleNoAction'),
+          cleanFinish: document.getElementById('unoRuleCleanFinish'),
+          noCombo: document.getElementById('unoRuleNoCombo'),
+          superCombo: document.getElementById('unoRuleSuperCombo'),
+          hell: document.getElementById('unoRuleHell'),
+          satisfaction: document.getElementById('unoRuleSatisfaction'),
+          handSize: document.getElementById('unoRuleHandSize')
+        };
+
+        const UNO_COLORS = ['red', 'blue', 'green', 'yellow'];
+        const UNO_COLOR_NAMES = { red: '🔴 Kırmızı', blue: '🔵 Mavi', green: '🟢 Yeşil', yellow: '🟡 Sarı', wild: '🌈 Joker' };
+        let unoPlayerId = 'u_' + Math.random().toString(36).slice(2, 9);
+        let unoRoomCode = '';
+        let unoRole = 'guest';
+        let unoSeatIdx = -1;
+        let unsubUno = null;
+        let unoState = null;
+        let pendingWildCardIndex = -1;
+
+        function getUnoMyId() {
+          return (currentUser && currentUser.uid) ? currentUser.uid : unoPlayerId;
+        }
+
+        function getUnoDefaultRules() {
+          return {
+            noChallenge: false,
+            noAction: false,
+            cleanFinish: false,
+            noCombo: false,
+            superCombo: false,
+            hell: false,
+            satisfaction: false,
+            handSize: 'classic'
+          };
+        }
+
+        function readUnoRulesFromUI() {
+          return {
+            noChallenge: !!(unoRuleIds.noChallenge && unoRuleIds.noChallenge.checked),
+            noAction: !!(unoRuleIds.noAction && unoRuleIds.noAction.checked),
+            cleanFinish: !!(unoRuleIds.cleanFinish && unoRuleIds.cleanFinish.checked),
+            noCombo: !!(unoRuleIds.noCombo && unoRuleIds.noCombo.checked),
+            superCombo: !!(unoRuleIds.superCombo && unoRuleIds.superCombo.checked),
+            hell: !!(unoRuleIds.hell && unoRuleIds.hell.checked),
+            satisfaction: !!(unoRuleIds.satisfaction && unoRuleIds.satisfaction.checked),
+            handSize: (unoRuleIds.handSize && unoRuleIds.handSize.value) || 'classic'
+          };
+        }
+
+        function applyUnoRulesToUI(rules, isHost) {
+          const r = Object.assign(getUnoDefaultRules(), rules || {});
+          Object.keys(unoRuleIds).forEach((k) => {
+            const el = unoRuleIds[k];
+            if (!el) return;
+            if (k === 'handSize') el.value = r.handSize || 'classic';
+            else el.checked = !!r[k];
+            el.disabled = !isHost;
+          });
+        }
+
+        function isUnoActionCard(card) {
+          return card && (card.type === 'skip' || card.type === 'reverse' || card.type === 'draw2' || card.type === 'wild' || card.type === 'wild4');
+        }
+
+        function isUnoPlusCard(card) {
+          return card && (card.type === 'draw2' || card.type === 'wild4');
+        }
+
+        function createUnoDeck(rules) {
+          const deck = [];
+          for (const col of UNO_COLORS) {
+            deck.push({ color: col, type: 'num', val: 0 });
+            for (let n = 1; n <= 9; n++) {
+              deck.push({ color: col, type: 'num', val: n });
+              deck.push({ color: col, type: 'num', val: n });
+            }
+            if (!rules.noAction) {
+              for (let k = 0; k < 2; k++) {
+                deck.push({ color: col, type: 'skip', val: '🚫' });
+                deck.push({ color: col, type: 'reverse', val: '⇄' });
+                deck.push({ color: col, type: 'draw2', val: '+2' });
+              }
+            }
+          }
+          for (let w = 0; w < 4; w++) {
+            deck.push({ color: 'wild', type: 'wild', val: '★' });
+            deck.push({ color: 'wild', type: 'wild4', val: '+4' });
+          }
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+          }
+          return deck;
+        }
+
+        function canPlayUnoCard(card, topCard, activeColor, pendingDraw, myHandLen, rules) {
+          if (!card || !topCard) return false;
+          if (rules.cleanFinish && myHandLen === 1 && card.type !== 'num') return false;
+          if (pendingDraw > 0) {
+            if (rules.noCombo) return false;
+            if (rules.superCombo) return isUnoPlusCard(card);
+            return topCard.type === 'wild4' ? card.type === 'wild4' : (card.type === 'draw2' || card.type === 'wild4');
+          }
+          if (card.type === 'wild' || card.type === 'wild4') return true;
+          if (card.color === activeColor) return true;
+          if (rules.hell && isUnoActionCard(card) && isUnoActionCard(topCard) && card.type !== 'num' && topCard.type !== 'num') return true;
+          if (card.type === 'num' && topCard.type === 'num' && card.val === topCard.val) return true;
+          if (card.type !== 'num' && card.type === topCard.type) return true;
+          return false;
+        }
+
+        function renderUnoCardEl(card, playable, onClick) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'uno-card ' + (card.color || 'wild') + (playable === false ? ' unplayable' : '');
+          const label = card.type === 'num' ? String(card.val) : (card.val || card.type);
+          el.innerHTML = '<span class="uno-card-mini">' + label + '</span><span>' + label + '</span>';
+          if (typeof onClick === 'function') el.addEventListener('click', onClick);
+          return el;
+        }
+
+        function renderUnoSeats(seatsObj, handsObj, turnUid) {
+          if (!elUnoSeatsGrid) return;
+          elUnoSeatsGrid.innerHTML = '';
+          let count = 0;
+          const myId = getUnoMyId();
+          for (let i = 0; i < 4; i++) {
+            const s = seatsObj && seatsObj['seat_' + i];
+            const occupied = !!(s && s.uid);
+            const isMe = occupied && s.uid === myId;
+            const isTurn = occupied && turnUid && s.uid === turnUid;
+            if (occupied) count++;
+            const card = document.createElement('div');
+            card.className = 'music-seat' + (occupied ? ' occupied' : '') + (isMe ? ' me' : '');
+            if (isTurn) card.style.boxShadow = '0 0 22px rgba(250,204,21,0.75)';
+            const num = document.createElement('div');
+            num.className = 'music-seat-num';
+            num.textContent = 'Sandalye ' + (i + 1) + (isTurn ? ' · SIRA' : '');
+            card.appendChild(num);
+
+            if (occupied) {
+              const cv = document.createElement('canvas');
+              cv.className = 'music-seat-canvas';
+              cv.width = 108; cv.height = 82;
+              card.appendChild(cv);
+              if (typeof window.drawMouseCharacterRef === 'function') {
+                const cctx = cv.getContext('2d');
+                if (cctx) {
+                  window.drawMouseCharacterRef(cctx, 'souris', 54, 68, 0.96, 0, 0, true, s.cosmetics || { fur: 'brown' });
+                }
+              }
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              couch.style.background = 'linear-gradient(180deg,#10b981,#065f46)';
+              card.appendChild(couch);
+
+              const hLen = handsObj && Array.isArray(handsObj[s.uid]) ? handsObj[s.uid].length : 0;
+              const nameEl = document.createElement('div');
+              nameEl.className = 'music-seat-name';
+              nameEl.textContent = (s.name || 'Oyuncu') + (isMe ? ' (Sen)' : '') + (unoState && unoState.started ? (' · ' + hLen + '🃏') : '');
+              card.appendChild(nameEl);
+            } else {
+              const emptyEl = document.createElement('div');
+              emptyEl.className = 'music-seat-empty-text';
+              emptyEl.textContent = 'Boş Sandalye';
+              card.appendChild(emptyEl);
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              couch.style.opacity = '0.35';
+              card.appendChild(couch);
+            }
+            elUnoSeatsGrid.appendChild(card);
+          }
+          if (elUnoRoomCount) elUnoRoomCount.textContent = String(count);
+        }
+
+        function getOrderedUnoPlayers(seatsObj) {
+          const list = [];
+          for (let i = 0; i < 4; i++) {
+            const s = seatsObj && seatsObj['seat_' + i];
+            if (s && s.uid) list.push(s.uid);
+          }
+          return list;
+        }
+
+        async function updateUnoRoom(patch) {
+          if (!unoRoomCode) return;
+          await update(ref(rtdb, 'vs_rooms/uno_' + unoRoomCode), patch).catch(() => {});
+        }
+
+        function drawFromUnoDeck(deck, count) {
+          const drawn = [];
+          for (let i = 0; i < count; i++) {
+            if (deck.length === 0) break;
+            drawn.push(deck.pop());
+          }
+          return drawn;
+        }
+
+        async function playUnoCard(cardIdx, chosenColor) {
+          if (!unoState || !unoState.started || unoState.winnerName) return;
+          const myId = getUnoMyId();
+          if (unoState.turnUid !== myId) return;
+          const rules = Object.assign(getUnoDefaultRules(), unoState.rules || {});
+          const hands = Object.assign({}, unoState.hands || {});
+          const myHand = Array.isArray(hands[myId]) ? hands[myId].slice() : [];
+          const card = myHand[cardIdx];
+          if (!card) return;
+          if (!canPlayUnoCard(card, unoState.topCard, unoState.activeColor, unoState.pendingDraw || 0, myHand.length, rules)) return;
+          if ((card.type === 'wild' || card.type === 'wild4') && !chosenColor) {
+            pendingWildCardIndex = cardIdx;
+            if (elUnoColorPicker) elUnoColorPicker.classList.remove('hidden');
+            return;
+          }
+          pendingWildCardIndex = -1;
+          if (elUnoColorPicker) elUnoColorPicker.classList.add('hidden');
+
+          myHand.splice(cardIdx, 1);
+          hands[myId] = myHand;
+          const order = getOrderedUnoPlayers(unoState.seats);
+          const curIdx = order.indexOf(myId);
+          let dir = unoState.dir || 1;
+          if (card.type === 'reverse') dir = -dir;
+          const step = card.type === 'skip' ? 2 : 1;
+          const nextIdx = ((curIdx + dir * step) % order.length + order.length) % order.length;
+          const nextUid = order[nextIdx];
+
+          let pendingDraw = unoState.pendingDraw || 0;
+          if (card.type === 'draw2') pendingDraw += 2;
+          if (card.type === 'wild4') pendingDraw += 4;
+
+          const newColor = (card.type === 'wild' || card.type === 'wild4') ? chosenColor : card.color;
+          const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+          const prevColor = unoState.activeColor;
+          const hadMatchForChallenge = myHand.some((c) => c.color === prevColor);
+          const didWin = myHand.length === 0;
+
+          if (didWin && window.SaveManager) {
+            window.SaveManager.data.unoPoints = (Number(window.SaveManager.data.unoPoints) || 0) + 50;
+            window.SaveManager.save();
+            if (window.CloudAccount && typeof window.CloudAccount.pushNow === 'function') {
+              window.CloudAccount.pushNow();
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast('🏆 UNO Kazandın! +50 Uno Puanı eklendi!', '', 3200);
+            }
+          }
+
+          await updateUnoRoom({
+            hands: hands,
+            topCard: card,
+            activeColor: newColor,
+            dir: dir,
+            pendingDraw: pendingDraw,
+            turnUid: nextUid,
+            lastWild4Meta: card.type === 'wild4' ? { byUid: myId, byName: myName, prevColor: prevColor, hadMatch: hadMatchForChallenge } : null,
+            winnerName: didWin ? myName : null,
+            lastAction: didWin ? (myName + ' kazandı! (+50 Uno Puanı)') : (myName + ' → ' + (card.type === 'num' ? card.val : card.val) + ' oynadı!')
+          });
+        }
+
+        function renderUnoGame(data) {
+          unoState = data;
+          const myId = getUnoMyId();
+          const isHost = unoRole === 'host';
+          applyUnoRulesToUI(data.rules, isHost);
+          renderUnoSeats(data.seats || {}, data.hands || {}, data.started ? data.turnUid : '');
+
+          if (elUnoRulesBox) elUnoRulesBox.classList.toggle('hidden', !!data.started);
+          if (btnUnoStart) btnUnoStart.classList.toggle('hidden', !isHost || !!data.started);
+          if (elUnoGameArea) elUnoGameArea.classList.toggle('hidden', !data.started);
+          if (!data.started) return;
+
+          const rules = Object.assign(getUnoDefaultRules(), data.rules || {});
+          const isMyTurn = data.turnUid === myId && !data.winnerName;
+          const activeColor = data.activeColor || (data.topCard ? data.topCard.color : 'red');
+          const pendingDraw = Number(data.pendingDraw) || 0;
+
+          if (elUnoStatusBar) {
+            if (data.winnerName) elUnoStatusBar.textContent = '🏆 Kazanan: ' + data.winnerName + '!';
+            else elUnoStatusBar.textContent = (isMyTurn ? '🟢 SIRA SENDE! ' : '⏳ Sıra rakipte... ') + (data.lastAction || '');
+          }
+          if (elUnoColorBadge) elUnoColorBadge.textContent = UNO_COLOR_NAMES[activeColor] || activeColor;
+          if (elUnoPendingDraw) elUnoPendingDraw.textContent = String(pendingDraw);
+          if (elUnoDirBadge) elUnoDirBadge.textContent = (data.dir || 1) === 1 ? '➡️' : '⬅️';
+
+          if (elUnoTopWrap) {
+            elUnoTopWrap.innerHTML = '';
+            if (data.topCard) elUnoTopWrap.appendChild(renderUnoCardEl(data.topCard, true, null));
+          }
+
+          const showChallenge = isMyTurn && pendingDraw > 0 && data.topCard && data.topCard.type === 'wild4' && data.lastWild4Meta && !rules.noChallenge;
+          if (elUnoChallengeWrap) elUnoChallengeWrap.classList.toggle('hidden', !showChallenge);
+
+          const myHand = (data.hands && Array.isArray(data.hands[myId])) ? data.hands[myId] : [];
+          if (elUnoMyCount) elUnoMyCount.textContent = String(myHand.length);
+          if (elUnoMyHand) {
+            elUnoMyHand.innerHTML = '';
+            myHand.forEach((card, idx) => {
+              const ok = isMyTurn && canPlayUnoCard(card, data.topCard, activeColor, pendingDraw, myHand.length, rules);
+              elUnoMyHand.appendChild(renderUnoCardEl(card, ok, () => {
+                if (!ok) return;
+                playUnoCard(idx, null);
+              }));
+            });
+          }
+        }
+
+        async function enterUnoRoom(code, role) {
+          const clean = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (clean.length !== 4) {
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!';
+            return;
+          }
+          unoRoomCode = clean;
+          unoRole = role || 'guest';
+          const myId = getUnoMyId();
+          const roomRef = ref(rtdb, 'vs_rooms/uno_' + clean);
+          try {
+            const snap = await get(ref(rtdb, 'vs_rooms/uno_' + clean + '/seats'));
+            const seats = snap.val() || {};
+            let freeIdx = -1;
+            for (let i = 0; i < 4; i++) {
+              const s = seats['seat_' + i];
+              if (s && s.uid === myId) { freeIdx = i; break; }
+              if (!s && freeIdx === -1) freeIdx = i;
+            }
+            if (freeIdx === -1) {
+              if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🚫 Bu oda dolu! (Maksimum 4 kişi)';
+              return;
+            }
+            unoSeatIdx = freeIdx;
+            const seatRef = ref(rtdb, 'vs_rooms/uno_' + clean + '/seats/seat_' + freeIdx);
+            await set(seatRef, {
+              uid: myId,
+              name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              cosmetics: {
+                fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
+                hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
+                lens: window.SaveManager ? window.SaveManager.getSourisLens() : 'none',
+                face: window.SaveManager ? window.SaveManager.getSourisFace() : 'none',
+                scarf: window.SaveManager ? window.SaveManager.getSourisScarf() : 'none',
+                hand: window.SaveManager ? window.SaveManager.getSourisHand() : 'none'
+              }
+            });
+            try { onDisconnect(seatRef).remove(); } catch (e) {}
+            if (unoRole === 'host') {
+              await update(roomRef, { rules: getUnoDefaultRules(), started: false, winnerName: null });
+            }
+            if (elUnoLobbyWrap) elUnoLobbyWrap.classList.add('hidden');
+            if (elUnoActiveWrap) elUnoActiveWrap.classList.remove('hidden');
+            if (elUnoRoomBadge) {
+              elUnoRoomBadge.textContent = 'Kod: ' + clean;
+              elUnoRoomBadge.classList.remove('hidden');
+            }
+            if (unsubUno) try { unsubUno(); } catch (e) {}
+            unsubUno = onValue(roomRef, (s) => renderUnoGame(s.val() || {}));
+          } catch (e) {
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🔴 Odaya bağlanılamadı.';
+          }
+        }
+
+        async function leaveUnoRoom() {
+          if (unsubUno) { try { unsubUno(); } catch (e) {} unsubUno = null; }
+          if (unoRoomCode && unoSeatIdx >= 0) {
+            try { await remove(ref(rtdb, 'vs_rooms/uno_' + unoRoomCode + '/seats/seat_' + unoSeatIdx)); } catch (e) {}
+          }
+          unoRoomCode = '';
+          unoSeatIdx = -1;
+          unoState = null;
+          pendingWildCardIndex = -1;
+          if (elUnoColorPicker) elUnoColorPicker.classList.add('hidden');
+          if (elUnoChallengeWrap) elUnoChallengeWrap.classList.add('hidden');
+          if (elUnoRoomBadge) elUnoRoomBadge.classList.add('hidden');
+          if (elUnoActiveWrap) elUnoActiveWrap.classList.add('hidden');
+          if (elUnoLobbyWrap) elUnoLobbyWrap.classList.remove('hidden');
+          if (elUnoJoinWrap) elUnoJoinWrap.classList.add('hidden');
+          if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+          if (elUnoRoomCount) elUnoRoomCount.textContent = '0';
+          if (elUnoModal) elUnoModal.classList.add('hidden');
+        }
+
+        if (btnUnoModal) btnUnoModal.addEventListener('click', () => {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 UNO oynamak için lütfen hesabınla giriş yap.', '', 2600);
+            return;
+          }
+          if (elUnoModal) elUnoModal.classList.remove('hidden');
+        });
+        if (btnCloseUno) btnCloseUno.addEventListener('click', () => leaveUnoRoom());
+        if (btnUnoCreate) btnUnoCreate.addEventListener('click', () => enterUnoRoom(String(Math.floor(1000 + Math.random() * 9000)), 'host'));
+        if (btnUnoShowJoin) btnUnoShowJoin.addEventListener('click', () => {
+          if (elUnoJoinWrap) elUnoJoinWrap.classList.toggle('hidden');
+          if (inpUnoCode && elUnoJoinWrap && !elUnoJoinWrap.classList.contains('hidden')) inpUnoCode.focus();
+        });
+        if (btnUnoJoin) btnUnoJoin.addEventListener('click', () => enterUnoRoom(inpUnoCode ? inpUnoCode.value : '', 'guest'));
+
+        Object.keys(unoRuleIds).forEach((k) => {
+          const el = unoRuleIds[k];
+          if (!el) return;
+          el.addEventListener('change', () => {
+            if (unoRole === 'host' && unoRoomCode) updateUnoRoom({ rules: readUnoRulesFromUI() });
+          });
+        });
+
+        if (btnUnoStart) {
+          btnUnoStart.addEventListener('click', async () => {
+            if (unoRole !== 'host' || !unoState) return;
+            const order = getOrderedUnoPlayers(unoState.seats);
+            if (order.length < 2) {
+              if (typeof window.showToast === 'function') window.showToast('⚠️ UNO için en az 2 oyuncu gerekli!', '', 2000);
+              return;
+            }
+            const rules = readUnoRulesFromUI();
+            const deck = createUnoDeck(rules);
+            const handCount = rules.handSize === 'mini' ? 4 : (rules.handSize === 'maxi' ? 9 : 7);
+            const hands = {};
+            order.forEach((uid) => { hands[uid] = drawFromUnoDeck(deck, handCount); });
+            let topCard = deck.pop() || { color: 'red', type: 'num', val: 1 };
+            while (topCard.type !== 'num' && deck.length > 0) {
+              deck.unshift(topCard);
+              topCard = deck.pop();
+            }
+            await updateUnoRoom({
+              started: true,
+              rules: rules,
+              deck: deck,
+              hands: hands,
+              topCard: topCard,
+              activeColor: topCard.color,
+              dir: 1,
+              pendingDraw: 0,
+              turnUid: order[0],
+              winnerName: null,
+              lastWild4Meta: null,
+              lastAction: 'Oyun başladı!'
+            });
+          });
+        }
+
+        if (btnUnoDraw) {
+          btnUnoDraw.addEventListener('click', async () => {
+            if (!unoState || !unoState.started || unoState.winnerName) return;
+            const myId = getUnoMyId();
+            if (unoState.turnUid !== myId) return;
+            const rules = Object.assign(getUnoDefaultRules(), unoState.rules || {});
+            const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
+            const hands = Object.assign({}, unoState.hands || {});
+            const myHand = Array.isArray(hands[myId]) ? hands[myId].slice() : [];
+            const pending = Number(unoState.pendingDraw) || 0;
+            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+            const order = getOrderedUnoPlayers(unoState.seats);
+            const nextUid = order[((order.indexOf(myId) + (unoState.dir || 1)) % order.length + order.length) % order.length];
+
+            if (pending > 0) {
+              myHand.push(...drawFromUnoDeck(deck, pending));
+              hands[myId] = myHand;
+              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, turnUid: nextUid, lastWild4Meta: null, lastAction: myName + ' +' + pending + ' kart çekti.' });
+              return;
+            }
+            if (rules.satisfaction) {
+              let drawnCount = 0;
+              while (deck.length > 0 && drawnCount < 20) {
+                const c = deck.pop();
+                myHand.push(c);
+                drawnCount++;
+                if (canPlayUnoCard(c, unoState.topCard, unoState.activeColor, 0, myHand.length, rules)) break;
+              }
+              hands[myId] = myHand;
+              await updateUnoRoom({ deck: deck, hands: hands, lastAction: myName + ' oynanabilir kart bulana kadar ' + drawnCount + ' kart çekti!' });
+            } else {
+              myHand.push(...drawFromUnoDeck(deck, 1));
+              hands[myId] = myHand;
+              await updateUnoRoom({ deck: deck, hands: hands, turnUid: nextUid, lastAction: myName + ' 1 kart çekti.' });
+            }
+          });
+        }
+
+        if (btnUnoAcceptDraw) {
+          btnUnoAcceptDraw.addEventListener('click', () => { if (btnUnoDraw) btnUnoDraw.click(); });
+        }
+
+        if (btnUnoChallenge) {
+          btnUnoChallenge.addEventListener('click', async () => {
+            if (!unoState || !unoState.lastWild4Meta) return;
+            const myId = getUnoMyId();
+            if (unoState.turnUid !== myId) return;
+            const meta = unoState.lastWild4Meta;
+            const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
+            const hands = Object.assign({}, unoState.hands || {});
+            const order = getOrderedUnoPlayers(unoState.seats);
+            const nextUid = order[((order.indexOf(myId) + (unoState.dir || 1)) % order.length + order.length) % order.length];
+            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+
+            if (meta.hadMatch) {
+              const targetHand = Array.isArray(hands[meta.byUid]) ? hands[meta.byUid].slice() : [];
+              targetHand.push(...drawFromUnoDeck(deck, 4));
+              hands[meta.byUid] = targetHand;
+              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, lastWild4Meta: null, lastAction: myName + ' itirazda HAKLI! ' + meta.byName + ' 4 kart çekti.' });
+            } else {
+              const myHand = Array.isArray(hands[myId]) ? hands[myId].slice() : [];
+              myHand.push(...drawFromUnoDeck(deck, 6));
+              hands[myId] = myHand;
+              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, turnUid: nextUid, lastWild4Meta: null, lastAction: myName + ' itirazda HAKSIZ! 6 kart çekti.' });
+            }
+          });
+        }
+
+        if (elUnoColorPicker) {
+          elUnoColorPicker.querySelectorAll('.uno-color-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const c = btn.getAttribute('data-color');
+              if (pendingWildCardIndex >= 0 && c) playUnoCard(pendingWildCardIndex, c);
+            });
           });
         }
       }
