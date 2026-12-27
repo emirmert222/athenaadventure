@@ -988,6 +988,18 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1.5px solid rgba(255, 255, 255, 0.12);
     }
+    .friends-item.soulmate {
+      background: linear-gradient(135deg, rgba(255, 102, 196, 0.24), rgba(230, 73, 128, 0.16));
+      border-color: rgba(255, 133, 179, 0.85);
+      box-shadow: 0 0 16px rgba(255, 102, 196, 0.32);
+    }
+    .friends-item.soulmate .friends-item-name {
+      color: #ff99d6;
+      text-shadow: 0 0 8px rgba(255, 102, 196, 0.6);
+    }
+    .friends-item.soulmate .friends-item-sub {
+      color: #ffd6ec;
+    }
     .friends-item.clickable {
       cursor: pointer;
       transition: background 0.14s ease, border-color 0.14s ease;
@@ -2389,6 +2401,7 @@
         <div id="profileTopIdentity" style="margin-bottom:10px;line-height:1.2">
           <div id="profileUsername" style="font-size:1.18rem;font-weight:900;color:#ffe0f0">Misafir</div>
           <div id="profileTitleBadge" class="char-title-tag" style="font-size:0.78rem;margin-top:2px">&lt;Minik Fare&gt;</div>
+          <div id="profileSoulmateBadge" style="font-size:0.8rem;font-weight:900;color:#ff85b3;margin-top:4px">💞 Ruh İkizi: Yok</div>
         </div>
         <div class="profile-avatar-wrap" style="flex-direction:column;gap:10px;margin:0 auto 12px;">
           <div style="display:flex;align-items:center;justify-content:center;gap:14px;">
@@ -2718,9 +2731,17 @@
 
         <!-- Arkadaşlar Sekmesi -->
         <div class="friends-body hidden" id="paneFriendsList">
-          <div class="friends-add-row">
+          <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+            <button type="button" class="btn-primary green" id="btnShowAddFriend" style="padding:9px 14px;font-size:0.82rem;flex:1;">➕ Arkadaş Ekle</button>
+            <button type="button" class="btn-primary" id="btnSoulmate" style="padding:9px 14px;font-size:0.82rem;flex:1;">💞 Ruh İkizi</button>
+          </div>
+          <div class="friends-add-row hidden" id="friendsAddFormWrap">
             <input type="text" class="cafe-input" id="inpAddFriendName" maxlength="16" placeholder="Kullanıcı adı yaz..." />
-            <button type="button" class="cafe-btn" id="btnSendFriendReq" style="width:auto;min-width:86px;">➕ Ekle</button>
+            <button type="button" class="cafe-btn" id="btnSendFriendReq" style="width:auto;min-width:86px;">Gönder</button>
+          </div>
+          <div class="friends-add-row hidden" id="friendsSoulmateFormWrap">
+            <input type="text" class="cafe-input" id="inpSoulmateName" maxlength="16" placeholder="Ruh ikizi kullanıcı adı..." style="border-color:rgba(255,133,179,0.55);" />
+            <button type="button" class="cafe-btn" id="btnSendSoulmateReq" style="width:auto;min-width:86px;border-color:rgba(255,133,179,0.75);background:linear-gradient(180deg,rgba(255,133,179,0.34),rgba(230,73,128,0.3));color:#ffe3f0;">Gönder</button>
           </div>
           <div id="friendsAddStatus" style="font-size:0.76rem;font-weight:800;color:#fde68a;min-height:16px;"></div>
           <div class="friends-list" id="friendsListContainer">
@@ -2949,6 +2970,7 @@
           sourisOwnedHands: ['none'],
           sourisEarnedTitles: ['minik_fare'],
           sourisSelectedTitleId: 'minik_fare',
+          soulmateName: '',
           athenaTotalCheese: 0,
           athenaTitleIndex: 0,
           athenaSelectedTitleId: 'coban_yildizi',
@@ -3078,6 +3100,9 @@
           if (typeof parsed.sourisSelectedTitleId === 'string' && parsed.sourisSelectedTitleId.trim()) {
             this.data.sourisSelectedTitleId = parsed.sourisSelectedTitleId.trim();
           }
+          if (typeof parsed.soulmateName === 'string') {
+            this.data.soulmateName = parsed.soulmateName.trim().slice(0, 16);
+          }
           this.data.unlocked.athena = true;
           this.data.unlocked.black_maliketh = this.data.unlocked.black_maliketh || this.data.best.athena >= 40000;
 
@@ -3152,6 +3177,7 @@
             sourisOwnedHands: ['none'],
             sourisEarnedTitles: ['minik_fare'],
             sourisSelectedTitleId: 'minik_fare',
+            soulmateName: '',
             athenaTotalCheese: 0,
             athenaTitleIndex: 0,
             athenaSelectedTitleId: 'coban_yildizi',
@@ -3321,6 +3347,15 @@
         },
         setSourisSelectedTitleId: function (id) {
           this.data.sourisSelectedTitleId = id;
+          this.save();
+        },
+        getSoulmateName: function () {
+          return (this.data.soulmateName || '').trim();
+        },
+        setSoulmateName: function (name) {
+          const clean = String(name || '').trim().slice(0, 16);
+          if (this.data.soulmateName === clean) return;
+          this.data.soulmateName = clean;
           this.save();
         },
         buySourisScarf: function (scarfId, price) {
@@ -7080,6 +7115,18 @@
           dom.profileTitleBadge.textContent = topLabel;
           dom.profileTitleBadge.className = 'char-title-tag' + getTitleTierClass(topTier);
         }
+        if (dom.profileSoulmateBadge) {
+          const smName = isOwn ? SaveManager.getSoulmateName() : String(data.soulmateName || '').trim();
+          if (smName) {
+            dom.profileSoulmateBadge.textContent = '💞 Ruh İkizi: ' + smName;
+            dom.profileSoulmateBadge.style.color = '#ff85b3';
+            dom.profileSoulmateBadge.style.textShadow = '0 0 10px rgba(255, 102, 196, 0.65)';
+          } else {
+            dom.profileSoulmateBadge.textContent = '💞 Ruh İkizi: Yok';
+            dom.profileSoulmateBadge.style.color = 'rgba(255, 179, 209, 0.55)';
+            dom.profileSoulmateBadge.style.textShadow = 'none';
+          }
+        }
         if (dom.profileAccountBadge) {
           dom.profileAccountBadge.textContent = isOwn
             ? ((window.CloudAccount && window.CloudAccount.isLoggedIn()) ? '☁️ Bulut Hesabı Aktif' : 'Misafir Hesap')
@@ -7529,7 +7576,7 @@
           'btnVsStartMatch', 'btnVsLeave',
           'accountModal', 'btnCloseAccount',
           'profileModal', 'profileAvatarPreview', 'profileMousePreview', 'profileAvatarControls', 'profileAvatarInput',
-          'btnRemoveAvatar', 'profileUsername', 'profileTitleBadge', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
+          'btnRemoveAvatar', 'profileUsername', 'profileTitleBadge', 'profileSoulmateBadge', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
           'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
           'cafeModal',
           'musicRoomModal',
@@ -9671,29 +9718,602 @@
             await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music')).catch(() => {});
           });
         }
-        if (elMusicChatForm) {
-          elMusicChatForm.addEventListener('submit', async (e) => {
+
+        // ===================================================================
+        // UNO ODASI — 4 SANDALYE, KURUCU ÇIKIŞI & -50 PUAN KURALI
+        // ===================================================================
+        const elUnoModal = document.getElementById('unoModal');
+        const btnUnoModal = document.getElementById('btnUnoModal');
+        const btnCloseUno = document.getElementById('btnCloseUno');
+        const elUnoCount = document.getElementById('unoRoomCount');
+        const elUnoCodeBadge = document.getElementById('unoRoomCodeBadge');
+        const elUnoLobbyWrap = document.getElementById('unoLobbyWrap');
+        const elUnoActiveWrap = document.getElementById('unoRoomActiveWrap');
+        const btnUnoCreateRoom = document.getElementById('btnUnoCreateRoom');
+        const btnUnoShowJoin = document.getElementById('btnUnoShowJoin');
+        const elUnoJoinCodeWrap = document.getElementById('unoJoinCodeWrap');
+        const inpUnoRoomCode = document.getElementById('unoRoomCodeInput');
+        const btnUnoJoinRoom = document.getElementById('btnUnoJoinRoom');
+        const elUnoLobbyStatus = document.getElementById('unoLobbyStatus');
+        const elUnoSeatsGrid = document.getElementById('unoSeatsGrid');
+        const btnUnoStartGame = document.getElementById('btnUnoStartGame');
+        const elUnoRulesBox = document.getElementById('unoRulesBox');
+        const elUnoGameArea = document.getElementById('unoGameArea');
+        const elUnoStatusBar = document.getElementById('unoStatusBar');
+        const elUnoTopCardWrap = document.getElementById('unoTopCardWrap');
+        const elUnoMyHand = document.getElementById('unoMyHand');
+        const elUnoMyCardCount = document.getElementById('unoMyCardCount');
+        const btnUnoDraw = document.getElementById('btnUnoDraw');
+        const elUnoColorPickerWrap = document.getElementById('unoColorPickerWrap');
+        const elUnoChatMessages = document.getElementById('unoChatMessages');
+        const elUnoChatForm = document.getElementById('unoChatForm');
+        const inpUnoChat = document.getElementById('unoChatInput');
+
+        const MAX_UNO_SEATS = 4;
+        let activeUnoRoomCode = '';
+        let UNO_ROOM_PATH = 'uno_rooms/0000';
+        let myUnoSeatIndex = -1;
+        let isUnoHost = false;
+        let unsubUnoRoom = null;
+        let unoState = null;
+        let pendingWildCardIndex = -1;
+        let unoChatMessages = [];
+        let lastUnoChatId = '';
+        let unoPenaltyApplied = false;
+
+        function renderUnoChat() {
+          if (!elUnoChatMessages) return;
+          elUnoChatMessages.innerHTML = '';
+          unoChatMessages.slice(-3).forEach((m) => {
+            const el = document.createElement('div');
+            el.className = 'vs-chat-msg';
+            const n = document.createElement('span');
+            n.className = 'vs-chat-name';
+            n.textContent = (m.name || 'Oyuncu') + ':';
+            const t = document.createElement('span');
+            t.textContent = m.text || '';
+            el.appendChild(n);
+            el.appendChild(t);
+            elUnoChatMessages.appendChild(el);
+          });
+        }
+
+        function pushUnoChatMessage(name, text, id) {
+          const cleanText = String(text || '').trim().slice(0, 60);
+          if (!cleanText) return;
+          const msgId = id || (Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+          if (unoChatMessages.some((m) => m.id === msgId)) return;
+          unoChatMessages.push({ id: msgId, name: String(name || 'Oyuncu').slice(0, 16), text: cleanText });
+          if (unoChatMessages.length > 3) unoChatMessages = unoChatMessages.slice(-3);
+          renderUnoChat();
+          window.setTimeout(() => {
+            unoChatMessages = unoChatMessages.filter((m) => m.id !== msgId);
+            renderUnoChat();
+          }, 3000);
+        }
+
+        function renderUnoSeats(seatsObj, hostUid) {
+          if (!elUnoSeatsGrid) return;
+          elUnoSeatsGrid.innerHTML = '';
+          let count = 0;
+          for (let i = 0; i < MAX_UNO_SEATS; i++) {
+            const seatData = seatsObj && seatsObj['seat_' + i];
+            const isOccupied = !!(seatData && seatData.uid);
+            const isMe = isOccupied && currentUser && seatData.uid === currentUser.uid;
+            const isSeatHost = isOccupied && hostUid && seatData.uid === hostUid;
+            if (isOccupied) count++;
+
+            const card = document.createElement('div');
+            card.className = 'music-seat' + (isOccupied ? ' occupied' : '') + (isMe ? ' me' : '');
+
+            const num = document.createElement('div');
+            num.className = 'music-seat-num';
+            num.textContent = 'Sandalye ' + (i + 1) + (isSeatHost ? ' 👑' : '');
+            card.appendChild(num);
+
+            if (isOccupied) {
+              const cv = document.createElement('canvas');
+              cv.className = 'music-seat-canvas';
+              cv.width = 108;
+              cv.height = 82;
+              const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none', hand: 'none' };
+              cv._animCos = cos;
+              card.appendChild(cv);
+              if (typeof window.drawMouseCharacterRef === 'function') {
+                const cctx = cv.getContext('2d');
+                if (cctx) {
+                  window.drawMouseCharacterRef(cctx, 'souris', 54, 68, 0.96, 0, 0, true, cos);
+                }
+              }
+
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              card.appendChild(couch);
+
+              const nameEl = document.createElement('div');
+              nameEl.className = 'music-seat-name';
+              nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
+              card.appendChild(nameEl);
+            } else {
+              const emptyText = document.createElement('div');
+              emptyText.className = 'music-seat-empty-text';
+              emptyText.textContent = 'Boş Sandalye';
+              card.appendChild(emptyText);
+
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              couch.style.opacity = '0.45';
+              card.appendChild(couch);
+            }
+            elUnoSeatsGrid.appendChild(card);
+          }
+          if (elUnoCount) elUnoCount.textContent = String(count);
+          if (btnUnoStartGame) {
+            btnUnoStartGame.classList.toggle('hidden', !(isUnoHost && count >= 2));
+          }
+        }
+
+        function createUnoDeck(noAction) {
+          const colors = ['red', 'blue', 'green', 'yellow'];
+          const deck = [];
+          colors.forEach((color) => {
+            deck.push({ color, value: '0', kind: 'number' });
+            for (let n = 1; n <= 9; n++) {
+              deck.push({ color, value: String(n), kind: 'number' });
+              deck.push({ color, value: String(n), kind: 'number' });
+            }
+            if (!noAction) {
+              ['skip', 'reverse', '+2'].forEach((act) => {
+                deck.push({ color, value: act, kind: 'action' });
+                deck.push({ color, value: act, kind: 'action' });
+              });
+            }
+          });
+          for (let i = 0; i < 4; i++) {
+            deck.push({ color: 'wild', value: 'WILD', kind: 'wild' });
+            deck.push({ color: 'wild', value: '+4', kind: 'wild4' });
+          }
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = deck[i];
+            deck[i] = deck[j];
+            deck[j] = tmp;
+          }
+          return deck;
+        }
+
+        function renderUnoCardEl(card, playable) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'uno-card ' + (card.color || 'wild') + (playable === false ? ' unplayable' : '');
+          const label = card.value === 'skip' ? '🚫' : (card.value === 'reverse' ? '🔁' : (card.value || '?'));
+          el.innerHTML = '<span class="uno-card-mini">' + label + '</span><span>' + label + '</span>';
+          return el;
+        }
+
+        function canPlayUnoCard(card, game) {
+          if (!card || !game || !game.topCard) return false;
+          if (card.color === 'wild') return true;
+          if (game.rules && game.rules.hell && card.kind === 'action') return true;
+          return card.color === game.activeColor || card.value === game.topCard.value;
+        }
+
+        function renderUnoGame(game, seatsObj) {
+          if (!elUnoRulesBox || !elUnoGameArea) return;
+          if (!game || game.status !== 'playing') {
+            elUnoRulesBox.classList.remove('hidden');
+            elUnoGameArea.classList.add('hidden');
+            return;
+          }
+          elUnoRulesBox.classList.add('hidden');
+          elUnoGameArea.classList.remove('hidden');
+
+          const playerOrder = Array.isArray(game.playerOrder) ? game.playerOrder : [];
+          const turnUid = playerOrder[game.turnIndex % Math.max(1, playerOrder.length)];
+          const isMyTurn = !!(currentUser && turnUid === currentUser.uid);
+          const turnSeat = Object.values(seatsObj || {}).find((s) => s && s.uid === turnUid);
+          const turnName = turnSeat ? (turnSeat.name || 'Oyuncu') : 'Oyuncu';
+
+          if (elUnoStatusBar) {
+            elUnoStatusBar.textContent = isMyTurn ? '🟢 Senin Sıran! Bir kart at veya desteden çek.' : ('⏳ Sıra: ' + turnName);
+          }
+          if (elUnoTopCardWrap) {
+            elUnoTopCardWrap.innerHTML = '';
+            elUnoTopCardWrap.appendChild(renderUnoCardEl(game.topCard, true));
+          }
+          const colorBadge = document.getElementById('unoActiveColorBadge');
+          if (colorBadge) {
+            const mapTr = { red: '🔴 Kırmızı', blue: '🔵 Mavi', green: '🟢 Yeşil', yellow: '🟡 Sarı' };
+            colorBadge.textContent = mapTr[game.activeColor] || '-';
+          }
+          const pendingBadge = document.getElementById('unoPendingDraw');
+          if (pendingBadge) pendingBadge.textContent = String(Number(game.pendingDraw) || 0);
+          const dirBadge = document.getElementById('unoDirectionBadge');
+          if (dirBadge) dirBadge.textContent = game.direction === -1 ? '⬅️' : '➡️';
+
+          const hands = game.hands || {};
+          const myHand = (currentUser && Array.isArray(hands[currentUser.uid])) ? hands[currentUser.uid] : [];
+          if (elUnoMyCardCount) elUnoMyCardCount.textContent = String(myHand.length);
+          if (elUnoMyHand) {
+            elUnoMyHand.innerHTML = '';
+            myHand.forEach((card, idx) => {
+              const playable = isMyTurn && canPlayUnoCard(card, game);
+              const btn = renderUnoCardEl(card, playable);
+              btn.addEventListener('click', () => playUnoCard(idx));
+              elUnoMyHand.appendChild(btn);
+            });
+          }
+        }
+
+        async function playUnoCard(cardIndex, chosenColor) {
+          if (!unoState || unoState.status !== 'playing' || !currentUser) return;
+          const order = unoState.playerOrder || [];
+          const turnUid = order[unoState.turnIndex % Math.max(1, order.length)];
+          if (turnUid !== currentUser.uid) return;
+
+          const hands = Object.assign({}, unoState.hands || {});
+          const myHand = (hands[currentUser.uid] || []).slice();
+          const card = myHand[cardIndex];
+          if (!card || !canPlayUnoCard(card, unoState)) return;
+
+          if (card.color === 'wild' && !chosenColor) {
+            pendingWildCardIndex = cardIndex;
+            if (elUnoColorPickerWrap) elUnoColorPickerWrap.classList.remove('hidden');
+            return;
+          }
+          if (elUnoColorPickerWrap) elUnoColorPickerWrap.classList.add('hidden');
+          pendingWildCardIndex = -1;
+
+          myHand.splice(cardIndex, 1);
+          hands[currentUser.uid] = myHand;
+
+          const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
+          let direction = unoState.direction || 1;
+          let pendingDraw = Number(unoState.pendingDraw) || 0;
+          let step = 1;
+
+          if (card.value === 'reverse') {
+            if (order.length === 2) step = 2;
+            else direction = direction * -1;
+          } else if (card.value === 'skip') {
+            step = 2;
+          } else if (card.value === '+2') {
+            pendingDraw += 2;
+          } else if (card.value === '+4') {
+            pendingDraw += 4;
+          }
+
+          const nextTurnIndex = (unoState.turnIndex + direction * step + order.length * 4) % order.length;
+          const nextUid = order[nextTurnIndex];
+
+          if (pendingDraw > 0 && nextUid) {
+            const targetHand = (hands[nextUid] || []).slice();
+            for (let d = 0; d < pendingDraw; d++) {
+              if (deck.length === 0) deck.push.apply(deck, createUnoDeck(false));
+              targetHand.push(deck.pop());
+            }
+            hands[nextUid] = targetHand;
+            pendingDraw = 0;
+          }
+
+          const winnerUid = myHand.length === 0 ? currentUser.uid : null;
+          if (winnerUid && window.SaveManager) {
+            window.SaveManager.data.unoPoints = (Number(window.SaveManager.data.unoPoints) || 0) + 100;
+            window.SaveManager.save();
+            if (typeof window.showToast === 'function') window.showToast('🏆 UNO Kazandın! +100 Uno Puanı', '', 3000);
+          }
+
+          const nextGame = Object.assign({}, unoState, {
+            deck,
+            hands,
+            topCard: card,
+            activeColor: card.color === 'wild' ? (chosenColor || 'red') : card.color,
+            direction,
+            pendingDraw,
+            turnIndex: winnerUid ? unoState.turnIndex : nextTurnIndex,
+            status: winnerUid ? 'finished' : 'playing',
+            winnerUid: winnerUid || null
+          });
+          await set(ref(rtdb, UNO_ROOM_PATH + '/game'), nextGame);
+        }
+
+        function applyUnoQuitPenalty(reason) {
+          if (unoPenaltyApplied || !window.SaveManager) return;
+          unoPenaltyApplied = true;
+          const cur = Number(window.SaveManager.data.unoPoints) || 0;
+          window.SaveManager.data.unoPoints = Math.max(0, cur - 50);
+          window.SaveManager.save();
+          if (typeof window.showToast === 'function') {
+            window.showToast('⚠️ ' + reason + ' (-50 Uno Puanı)', '', 2800);
+          }
+        }
+
+        async function leaveUnoRoom(byHostClose) {
+          if (typeof unsubUnoRoom === 'function') {
+            try { unsubUnoRoom(); } catch (e) {}
+            unsubUnoRoom = null;
+          }
+          const wasInRoom = !!activeUnoRoomCode;
+          const gameWasActive = !!(unoState && unoState.status === 'playing' && !unoState.winnerUid);
+          const shouldPenalize = wasInRoom && !byHostClose && (isUnoHost || gameWasActive);
+
+          if (shouldPenalize) {
+            applyUnoQuitPenalty('UNO odasından ayrıldın');
+          }
+
+          if (wasInRoom && currentUser) {
+            if (isUnoHost && !byHostClose) {
+              try {
+                await update(ref(rtdb, UNO_ROOM_PATH), { roomClosed: true, closedAt: Date.now() });
+              } catch (e) {}
+            }
+            if (myUnoSeatIndex >= 0) {
+              try { await remove(ref(rtdb, UNO_ROOM_PATH + '/seats/seat_' + myUnoSeatIndex)); } catch (e) {}
+            }
+          }
+
+          myUnoSeatIndex = -1;
+          isUnoHost = false;
+          unoState = null;
+          unoPenaltyApplied = false;
+          pendingWildCardIndex = -1;
+          unoChatMessages = [];
+          lastUnoChatId = '';
+          renderUnoChat();
+          activeUnoRoomCode = '';
+
+          if (elUnoCodeBadge) elUnoCodeBadge.classList.add('hidden');
+          if (elUnoActiveWrap) elUnoActiveWrap.classList.add('hidden');
+          if (elUnoLobbyWrap) elUnoLobbyWrap.classList.remove('hidden');
+          if (elUnoJoinCodeWrap) elUnoJoinCodeWrap.classList.add('hidden');
+          if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+          if (elUnoCount) elUnoCount.textContent = '0';
+          if (elUnoModal) elUnoModal.classList.add('hidden');
+        }
+
+        function openUnoLobby() {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 UNO için lütfen hesabınla giriş yap.', '', 2600);
+            return;
+          }
+          if (elUnoModal) elUnoModal.classList.remove('hidden');
+          if (elUnoLobbyWrap) elUnoLobbyWrap.classList.remove('hidden');
+          if (elUnoActiveWrap) elUnoActiveWrap.classList.add('hidden');
+          if (elUnoCodeBadge) elUnoCodeBadge.classList.add('hidden');
+          if (elUnoJoinCodeWrap) elUnoJoinCodeWrap.classList.add('hidden');
+          if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+          if (elUnoCount) elUnoCount.textContent = '0';
+        }
+
+        async function enterUnoRoom(code, createAsHost) {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 UNO için lütfen hesabınla giriş yap.', '', 2600);
+            return;
+          }
+          const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (cleanCode.length !== 4) {
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!';
+            return;
+          }
+          activeUnoRoomCode = cleanCode;
+          UNO_ROOM_PATH = 'uno_rooms/' + cleanCode;
+          unoPenaltyApplied = false;
+          if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🟡 UNO odasına bağlanılıyor...';
+
+          try {
+            let roomSnap = null;
+            try {
+              roomSnap = await get(ref(rtdb, UNO_ROOM_PATH));
+            } catch (readErr) {
+              if (isPermDeniedErr(readErr) && UNO_ROOM_PATH.indexOf('uno_rooms/') === 0) {
+                UNO_ROOM_PATH = 'vs_rooms/uno_' + cleanCode;
+                roomSnap = await get(ref(rtdb, UNO_ROOM_PATH));
+              } else {
+                throw readErr;
+              }
+            }
+            const roomVal = roomSnap.val() || {};
+            const seats = roomVal.seats || {};
+            let freeIdx = -1;
+            for (let i = 0; i < MAX_UNO_SEATS; i++) {
+              const s = seats['seat_' + i];
+              if (s && s.uid === currentUser.uid) { freeIdx = i; break; }
+              if (!s && freeIdx === -1) freeIdx = i;
+            }
+            if (freeIdx === -1) {
+              if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🚫 Bu UNO odası dolu! (Maksimum 4 kişi)';
+              return;
+            }
+
+            myUnoSeatIndex = freeIdx;
+            const hostUid = createAsHost ? currentUser.uid : (roomVal.hostUid || currentUser.uid);
+            isUnoHost = hostUid === currentUser.uid;
+
+            if (createAsHost) {
+              await set(ref(rtdb, UNO_ROOM_PATH), {
+                hostUid: currentUser.uid,
+                roomClosed: false,
+                createdAt: Date.now()
+              });
+            } else if (!roomVal.hostUid) {
+              await update(ref(rtdb, UNO_ROOM_PATH), { hostUid: currentUser.uid, roomClosed: false });
+            }
+
+            const seatPayload = {
+              uid: currentUser.uid,
+              name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              cosmetics: {
+                fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
+                hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
+                lens: window.SaveManager ? window.SaveManager.getSourisLens() : 'none',
+                face: window.SaveManager ? window.SaveManager.getSourisFace() : 'none',
+                scarf: window.SaveManager ? window.SaveManager.getSourisScarf() : 'none',
+                hand: window.SaveManager ? window.SaveManager.getSourisHand() : 'none'
+              },
+              joinedAt: Date.now()
+            };
+            const mySeatRef = ref(rtdb, UNO_ROOM_PATH + '/seats/seat_' + myUnoSeatIndex);
+            await set(mySeatRef, seatPayload);
+            try { onDisconnect(mySeatRef).remove(); } catch (e) {}
+            if (isUnoHost) {
+              try { onDisconnect(ref(rtdb, UNO_ROOM_PATH + '/roomClosed')).set(true); } catch (e) {}
+            }
+
+            if (elUnoLobbyWrap) elUnoLobbyWrap.classList.add('hidden');
+            if (elUnoActiveWrap) elUnoActiveWrap.classList.remove('hidden');
+            if (elUnoCodeBadge) {
+              elUnoCodeBadge.textContent = 'Kod: ' + cleanCode;
+              elUnoCodeBadge.classList.remove('hidden');
+            }
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+
+            if (typeof unsubUnoRoom === 'function') {
+              try { unsubUnoRoom(); } catch (e) {}
+              unsubUnoRoom = null;
+            }
+            unsubUnoRoom = onValue(ref(rtdb, UNO_ROOM_PATH), (snap) => {
+              const data = snap.val();
+              if (!data) return;
+              if (data.roomClosed && !isUnoHost) {
+                leaveUnoRoom(true);
+                if (typeof window.showToast === 'function') window.showToast('🚪 Kurucu UNO odasını kapattı.', '', 2600);
+                return;
+              }
+              const currentHostUid = data.hostUid || '';
+              isUnoHost = !!(currentUser && currentHostUid === currentUser.uid);
+              unoState = data.game || null;
+              renderUnoSeats(data.seats || {}, currentHostUid);
+              renderUnoGame(unoState, data.seats || {});
+              if (data.lastChat && data.lastChat.id && data.lastChat.id !== lastUnoChatId) {
+                lastUnoChatId = data.lastChat.id;
+                pushUnoChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
+              }
+            });
+          } catch (e) {
+            const codeErr = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🔴 UNO odasına girilemedi' + codeErr;
+          }
+        }
+
+        if (btnUnoModal) btnUnoModal.addEventListener('click', () => openUnoLobby());
+        if (btnUnoCreateRoom) {
+          btnUnoCreateRoom.addEventListener('click', () => {
+            const code = String(Math.floor(1000 + Math.random() * 9000));
+            enterUnoRoom(code, true);
+          });
+        }
+        if (btnUnoShowJoin) {
+          btnUnoShowJoin.addEventListener('click', () => {
+            if (elUnoJoinCodeWrap) elUnoJoinCodeWrap.classList.toggle('hidden');
+            if (inpUnoRoomCode && elUnoJoinCodeWrap && !elUnoJoinCodeWrap.classList.contains('hidden')) {
+              inpUnoRoomCode.focus();
+            }
+          });
+        }
+        if (btnUnoJoinRoom) {
+          btnUnoJoinRoom.addEventListener('click', () => enterUnoRoom(inpUnoRoomCode ? inpUnoRoomCode.value : '', false));
+        }
+        if (inpUnoRoomCode) {
+          inpUnoRoomCode.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              enterUnoRoom(inpUnoRoomCode.value, false);
+            }
+          });
+        }
+        if (btnCloseUno) btnCloseUno.addEventListener('click', () => leaveUnoRoom(false));
+
+        if (btnUnoStartGame) {
+          btnUnoStartGame.addEventListener('click', async () => {
+            if (!isUnoHost || !activeUnoRoomCode) return;
+            const seatsSnap = await get(ref(rtdb, UNO_ROOM_PATH + '/seats'));
+            const seats = seatsSnap.val() || {};
+            const order = [];
+            for (let i = 0; i < MAX_UNO_SEATS; i++) {
+              if (seats['seat_' + i] && seats['seat_' + i].uid) order.push(seats['seat_' + i].uid);
+            }
+            if (order.length < 2) return;
+
+            const noAction = !!(document.getElementById('unoRuleNoAction') && document.getElementById('unoRuleNoAction').checked);
+            const hell = !!(document.getElementById('unoRuleHell') && document.getElementById('unoRuleHell').checked);
+            const handSizeSel = document.getElementById('unoRuleHandSize');
+            const handMode = handSizeSel ? handSizeSel.value : 'classic';
+            const handCount = handMode === 'mini' ? 4 : (handMode === 'maxi' ? 9 : 7);
+
+            const deck = createUnoDeck(noAction);
+            const hands = {};
+            order.forEach((uid) => {
+              hands[uid] = [];
+              for (let c = 0; c < handCount; c++) {
+                if (deck.length > 0) hands[uid].push(deck.pop());
+              }
+            });
+            let topCard = deck.pop() || { color: 'red', value: '5', kind: 'number' };
+            if (topCard.color === 'wild') topCard = { color: 'red', value: '5', kind: 'number' };
+
+            await set(ref(rtdb, UNO_ROOM_PATH + '/game'), {
+              status: 'playing',
+              playerOrder: order,
+              turnIndex: 0,
+              direction: 1,
+              pendingDraw: 0,
+              deck,
+              hands,
+              topCard,
+              activeColor: topCard.color,
+              rules: { noAction, hell },
+              startedAt: Date.now()
+            });
+          });
+        }
+
+        if (btnUnoDraw) {
+          btnUnoDraw.addEventListener('click', async () => {
+            if (!unoState || unoState.status !== 'playing' || !currentUser) return;
+            const order = unoState.playerOrder || [];
+            const turnUid = order[unoState.turnIndex % Math.max(1, order.length)];
+            if (turnUid !== currentUser.uid) return;
+            const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
+            if (deck.length === 0) deck.push.apply(deck, createUnoDeck(false));
+            const hands = Object.assign({}, unoState.hands || {});
+            const myHand = (hands[currentUser.uid] || []).slice();
+            myHand.push(deck.pop());
+            hands[currentUser.uid] = myHand;
+            const dir = unoState.direction || 1;
+            const nextTurnIndex = (unoState.turnIndex + dir + order.length * 4) % order.length;
+            await set(ref(rtdb, UNO_ROOM_PATH + '/game'), Object.assign({}, unoState, { deck, hands, turnIndex: nextTurnIndex }));
+          });
+        }
+
+        if (elUnoColorPickerWrap) {
+          elUnoColorPickerWrap.querySelectorAll('.uno-color-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const color = btn.getAttribute('data-color') || 'red';
+              if (pendingWildCardIndex >= 0) {
+                playUnoCard(pendingWildCardIndex, color);
+              }
+            });
+          });
+        }
+
+        if (elUnoChatForm) {
+          elUnoChatForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!inpMusicChat) return;
-            const txt = inpMusicChat.value.trim().slice(0, 60);
+            if (!inpUnoChat || !activeUnoRoomCode) return;
+            const txt = inpUnoChat.value.trim().slice(0, 60);
             if (!txt) return;
             const name = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-            const pathForDel = MUSIC_ROOM_PATH;
-            lastMusicChatId = id;
-            pushMusicChatMessage(name, txt, id);
-            inpMusicChat.value = '';
+            const pathForDel = UNO_ROOM_PATH;
+            lastUnoChatId = id;
+            pushUnoChatMessage(name, txt, id);
+            inpUnoChat.value = '';
             try {
-              await update(ref(rtdb, pathForDel), {
-                lastChat: { id: id, name: name, text: txt, updatedAt: Date.now() }
-              });
-              // 3 saniye sonra mesaj ekrandan kaybolduğunda sunucudan da sil
+              await update(ref(rtdb, pathForDel), { lastChat: { id, name, text: txt, updatedAt: Date.now() } });
               window.setTimeout(() => {
                 get(ref(rtdb, pathForDel + '/lastChat')).then((snap) => {
                   const cur = snap.val();
-                  if (cur && cur.id === id) {
-                    remove(ref(rtdb, pathForDel + '/lastChat')).catch(() => {});
-                  }
+                  if (cur && cur.id === id) remove(ref(rtdb, pathForDel + '/lastChat')).catch(() => {});
                 }).catch(() => {});
               }, 3000);
             } catch (err) {}
@@ -9716,8 +10336,14 @@
         const paneFriendsList = document.getElementById('paneFriendsList');
         const elFriendsNotifsList = document.getElementById('friendsNotifsList');
         const elFriendsListContainer = document.getElementById('friendsListContainer');
+        const btnShowAddFriend = document.getElementById('btnShowAddFriend');
+        const btnSoulmate = document.getElementById('btnSoulmate');
+        const elFriendsAddFormWrap = document.getElementById('friendsAddFormWrap');
         const inpAddFriendName = document.getElementById('inpAddFriendName');
         const btnSendFriendReq = document.getElementById('btnSendFriendReq');
+        const elFriendsSoulmateFormWrap = document.getElementById('friendsSoulmateFormWrap');
+        const inpSoulmateName = document.getElementById('inpSoulmateName');
+        const btnSendSoulmateReq = document.getElementById('btnSendSoulmateReq');
         const elFriendsAddStatus = document.getElementById('friendsAddStatus');
         const elFriendsDmLobby = document.getElementById('friendsDmLobby');
         const btnStartNewDm = document.getElementById('btnStartNewDm');
@@ -9735,11 +10361,13 @@
         let socialUid = null;
         let socialActiveTab = 'notifs'; // 'notifs' | 'dms' | 'friends'
         let socialFriends = {}; // { uid: { uid, name, addedAt } }
+        let socialSoulmate = null; // { uid, name, addedAt }
         let socialNotifs = {}; // { key: { type, fromUid, fromName, dmId, text, createdAt } }
         let socialPresence = {}; // { uid: { online, lastSeen } }
         let socialDmSummaries = {}; // { dmId: { partnerUid, partnerName, lastText, updatedAt } }
         let activeDmPartner = null; // { uid, name, dmId }
         let unsubSocialFriends = null;
+        let unsubSocialSoulmate = null;
         let unsubSocialNotifs = null;
         let unsubSocialPresence = null;
         let unsubActiveDm = null;
@@ -9779,7 +10407,13 @@
         function renderFriendsListUI() {
           if (!elFriendsListContainer) return;
           const list = Object.values(socialFriends || {}).filter(Boolean);
+          if (socialSoulmate && socialSoulmate.uid && !list.some((fr) => fr.uid === socialSoulmate.uid)) {
+            list.unshift({ uid: socialSoulmate.uid, name: socialSoulmate.name || 'Oyuncu', addedAt: socialSoulmate.addedAt || 0 });
+          }
           list.sort((a, b) => {
+            const aSm = socialSoulmate && a.uid === socialSoulmate.uid ? 1 : 0;
+            const bSm = socialSoulmate && b.uid === socialSoulmate.uid ? 1 : 0;
+            if (bSm !== aSm) return bSm - aSm;
             const onDiff = (isFriendOnline(b.uid) ? 1 : 0) - (isFriendOnline(a.uid) ? 1 : 0);
             if (onDiff !== 0) return onDiff;
             return String(a.name || '').localeCompare(String(b.name || ''));
@@ -9791,17 +10425,18 @@
             elFriendsListContainer.innerHTML = '';
             list.forEach((fr) => {
               const online = isFriendOnline(fr.uid);
+              const isSm = !!(socialSoulmate && socialSoulmate.uid === fr.uid);
               const item = document.createElement('div');
-              item.className = 'friends-item';
+              item.className = 'friends-item' + (isSm ? ' soulmate' : '');
 
               const left = document.createElement('div');
               left.className = 'friends-item-left';
               const nm = document.createElement('div');
               nm.className = 'friends-item-name';
-              nm.textContent = fr.name || 'Oyuncu';
+              nm.textContent = (isSm ? '💞 ' : '') + (fr.name || 'Oyuncu');
               const sub = document.createElement('div');
               sub.className = 'friends-item-sub';
-              sub.textContent = online ? 'Çevrimiçi' : 'Çevrimdışı';
+              sub.textContent = (isSm ? 'Ruh İkizi · ' : '') + (online ? 'Çevrimiçi' : 'Çevrimdışı');
               left.appendChild(nm);
               left.appendChild(sub);
 
@@ -9819,6 +10454,15 @@
               });
               right.appendChild(msgBtn);
 
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'cafe-del-btn';
+              delBtn.style.cssText = 'padding:4px 8px;font-size:0.74rem;';
+              delBtn.title = isSm ? 'Ruh İkizini ve Arkadaşı Sil' : 'Arkadaşı Sil';
+              delBtn.textContent = '🗑️';
+              delBtn.addEventListener('click', () => removeFriend(fr.uid, fr.name || 'Oyuncu'));
+              right.appendChild(delBtn);
+
               const dot = document.createElement('span');
               dot.className = 'friends-status-dot ' + (online ? 'online' : 'offline');
               dot.title = online ? 'Çevrimiçi' : 'Çevrimdışı';
@@ -9834,6 +10478,32 @@
           renderDmThreadsList();
           if (activeDmPartner && elFriendsDmPartnerDot) {
             elFriendsDmPartnerDot.className = 'friends-status-dot ' + (isFriendOnline(activeDmPartner.uid) ? 'online' : 'offline');
+          }
+        }
+
+        async function removeFriend(targetUid, targetName) {
+          if (!socialUid || !targetUid) return;
+          try {
+            await remove(ref(rtdb, SOCIAL_BASE + '/friends/' + socialUid + '/' + targetUid));
+            await remove(ref(rtdb, SOCIAL_BASE + '/friends/' + targetUid + '/' + socialUid));
+            if (socialSoulmate && socialSoulmate.uid === targetUid) {
+              await remove(ref(rtdb, SOCIAL_BASE + '/soulmates/' + socialUid));
+              await remove(ref(rtdb, SOCIAL_BASE + '/soulmates/' + targetUid));
+              socialSoulmate = null;
+              if (window.SaveManager) window.SaveManager.setSoulmateName('');
+            }
+            const dmId = getDmId(socialUid, targetUid);
+            delete socialDmSummaries[dmId];
+            if (activeDmPartner && activeDmPartner.uid === targetUid) {
+              closeDmConversationView();
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast('🗑️ ' + (targetName || 'Oyuncu') + ' arkadaş listesinden silindi.', '', 2200);
+            }
+          } catch (e) {
+            if (typeof window.showToast === 'function') {
+              window.showToast('🔴 Arkadaş silinemedi, tekrar dene.', '', 2000);
+            }
           }
         }
 
@@ -9942,6 +10612,28 @@
 
               right.appendChild(btnAccept);
               right.appendChild(btnDecline);
+            } else if (n.type === 'soulmate_request') {
+              title.textContent = '💞 ' + (n.fromName || 'Oyuncu');
+              sub.textContent = 'Seninle Ruh İkizi olmak istiyor!';
+
+              const btnAccept = document.createElement('button');
+              btnAccept.type = 'button';
+              btnAccept.className = 'btn-primary';
+              btnAccept.style.cssText = 'padding:5px 11px;font-size:0.72rem;box-shadow:none;';
+              btnAccept.textContent = 'Kabul Et';
+              btnAccept.addEventListener('click', () => acceptSoulmateRequest(n));
+
+              const btnDecline = document.createElement('button');
+              btnDecline.type = 'button';
+              btnDecline.className = 'btn-ghost';
+              btnDecline.style.cssText = 'padding:5px 10px;font-size:0.72rem;border-color:#ff6b6b;color:#ffc9c9;';
+              btnDecline.textContent = 'Reddet';
+              btnDecline.addEventListener('click', () => {
+                remove(ref(rtdb, SOCIAL_BASE + '/notifications/' + socialUid + '/' + n.key)).catch(() => {});
+              });
+
+              right.appendChild(btnAccept);
+              right.appendChild(btnDecline);
             } else if (n.type === 'dm') {
               title.textContent = '💬 ' + (n.fromName || 'Oyuncu') + ' mesaj gönderdi';
               sub.textContent = n.text ? ('"' + String(n.text).slice(0, 48) + '" — Açmak için tıkla') : 'Özel mesajı açmak için tıkla';
@@ -9988,16 +10680,54 @@
           } catch (e) {}
         }
 
-        async function sendFriendRequestByUsername() {
-          if (!socialUid || !inpAddFriendName) return;
-          const targetName = inpAddFriendName.value.trim();
+        async function acceptSoulmateRequest(notif) {
+          if (!socialUid || !notif || !notif.fromUid) return;
+          const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+          const partnerName = notif.fromName || 'Oyuncu';
+          const now = Date.now();
+          try {
+            if (socialSoulmate && socialSoulmate.uid && socialSoulmate.uid !== notif.fromUid) {
+              await remove(ref(rtdb, SOCIAL_BASE + '/soulmates/' + socialSoulmate.uid)).catch(() => {});
+            }
+            await set(ref(rtdb, SOCIAL_BASE + '/soulmates/' + socialUid), {
+              uid: notif.fromUid,
+              name: partnerName,
+              addedAt: now
+            });
+            await set(ref(rtdb, SOCIAL_BASE + '/soulmates/' + notif.fromUid), {
+              uid: socialUid,
+              name: myName,
+              addedAt: now
+            });
+            // Arkadaş listesinde de görünmeleri için ekle
+            await set(ref(rtdb, SOCIAL_BASE + '/friends/' + socialUid + '/' + notif.fromUid), {
+              uid: notif.fromUid,
+              name: partnerName,
+              addedAt: now
+            });
+            await set(ref(rtdb, SOCIAL_BASE + '/friends/' + notif.fromUid + '/' + socialUid), {
+              uid: socialUid,
+              name: myName,
+              addedAt: now
+            });
+            await remove(ref(rtdb, SOCIAL_BASE + '/notifications/' + socialUid + '/' + notif.key));
+            if (window.SaveManager) window.SaveManager.setSoulmateName(partnerName);
+            if (typeof window.showToast === 'function') {
+              window.showToast('💞 ' + partnerName + ' artık Ruh İkizin!', '', 2600);
+            }
+          } catch (e) {}
+        }
+
+        async function sendSoulmateRequestByUsername() {
+          if (!socialUid || !inpSoulmateName) return;
+          const targetName = inpSoulmateName.value.trim();
           if (!targetName) {
             if (elFriendsAddStatus) elFriendsAddStatus.textContent = '⚠️ Lütfen bir kullanıcı adı gir.';
             return;
           }
           const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
           if (targetName.toLowerCase() === myName.toLowerCase()) {
-            if (elFriendsAddStatus) elFriendsAddStatus.textContent = '⚠️ Kendini arkadaş olarak ekleyemezsin.';
+            if (elFriendsAddStatus) elFriendsAddStatus.textContent = '⚠️ Kendini ruh ikizi olarak ekleyemezsin.';
             return;
           }
           if (elFriendsAddStatus) elFriendsAddStatus.textContent = '🔍 Kullanıcı aranıyor...';
@@ -10020,22 +10750,22 @@
               return;
             }
             if (foundUid === socialUid) {
-              if (elFriendsAddStatus) elFriendsAddStatus.textContent = '⚠️ Kendini arkadaş olarak ekleyemezsin.';
+              if (elFriendsAddStatus) elFriendsAddStatus.textContent = '⚠️ Kendini ruh ikizi olarak ekleyemezsin.';
               return;
             }
-            if (socialFriends && socialFriends[foundUid]) {
-              if (elFriendsAddStatus) elFriendsAddStatus.textContent = 'ℹ️ ' + foundName + ' zaten arkadaş listende!';
+            if (socialSoulmate && socialSoulmate.uid === foundUid) {
+              if (elFriendsAddStatus) elFriendsAddStatus.textContent = '💞 ' + foundName + ' zaten Ruh İkizin!';
               return;
             }
-            const reqKey = 'fr_' + socialUid;
+            const reqKey = 'sm_' + socialUid;
             await set(ref(rtdb, SOCIAL_BASE + '/notifications/' + foundUid + '/' + reqKey), {
-              type: 'friend_request',
+              type: 'soulmate_request',
               fromUid: socialUid,
               fromName: myName,
               createdAt: Date.now()
             });
-            inpAddFriendName.value = '';
-            if (elFriendsAddStatus) elFriendsAddStatus.textContent = '✅ ' + foundName + ' kullanıcısına arkadaşlık isteği gönderildi!';
+            inpSoulmateName.value = '';
+            if (elFriendsAddStatus) elFriendsAddStatus.textContent = '💞 ' + foundName + ' kullanıcısına Ruh İkizi isteği gönderildi!';
           } catch (e) {
             if (elFriendsAddStatus) elFriendsAddStatus.textContent = '🔴 İstek gönderilemedi, tekrar dene.';
           }
@@ -10190,11 +10920,21 @@
             socialPresence = snap.val() || {};
             renderFriendsListUI();
           });
+
+          // Ruh İkizi durumunu dinle
+          unsubSocialSoulmate = onValue(ref(rtdb, SOCIAL_BASE + '/soulmates/' + socialUid), (snap) => {
+            socialSoulmate = snap.val() || null;
+            if (window.SaveManager) {
+              window.SaveManager.setSoulmateName(socialSoulmate ? (socialSoulmate.name || '') : '');
+            }
+            renderFriendsListUI();
+          });
         }
 
         function stopSocialSystem() {
           const prevUid = socialUid;
           if (typeof unsubSocialFriends === 'function') { try { unsubSocialFriends(); } catch (e) {} unsubSocialFriends = null; }
+          if (typeof unsubSocialSoulmate === 'function') { try { unsubSocialSoulmate(); } catch (e) {} unsubSocialSoulmate = null; }
           if (typeof unsubSocialNotifs === 'function') { try { unsubSocialNotifs(); } catch (e) {} unsubSocialNotifs = null; }
           if (typeof unsubSocialPresence === 'function') { try { unsubSocialPresence(); } catch (e) {} unsubSocialPresence = null; }
           if (typeof unsubActiveDm === 'function') { try { unsubActiveDm(); } catch (e) {} unsubActiveDm = null; }
@@ -10210,6 +10950,7 @@
           activeDmPresenceSet.clear();
           socialUid = null;
           socialFriends = {};
+          socialSoulmate = null;
           socialNotifs = {};
           socialPresence = {};
           socialDmSummaries = {};
@@ -10246,6 +10987,36 @@
         if (tabFriendsNotifs) tabFriendsNotifs.addEventListener('click', () => switchFriendsTab('notifs'));
         if (tabFriendsDms) tabFriendsDms.addEventListener('click', () => { switchFriendsTab('dms'); renderDmThreadsList(); });
         if (tabFriendsList) tabFriendsList.addEventListener('click', () => { switchFriendsTab('friends'); renderFriendsListUI(); });
+        if (btnShowAddFriend) {
+          btnShowAddFriend.addEventListener('click', () => {
+            if (elFriendsSoulmateFormWrap) elFriendsSoulmateFormWrap.classList.add('hidden');
+            if (elFriendsAddFormWrap) elFriendsAddFormWrap.classList.toggle('hidden');
+            if (inpAddFriendName && elFriendsAddFormWrap && !elFriendsAddFormWrap.classList.contains('hidden')) {
+              inpAddFriendName.focus();
+            }
+          });
+        }
+        if (btnSoulmate) {
+          btnSoulmate.addEventListener('click', () => {
+            if (elFriendsAddFormWrap) elFriendsAddFormWrap.classList.add('hidden');
+            if (elFriendsSoulmateFormWrap) elFriendsSoulmateFormWrap.classList.toggle('hidden');
+            if (inpSoulmateName && elFriendsSoulmateFormWrap && !elFriendsSoulmateFormWrap.classList.contains('hidden')) {
+              inpSoulmateName.focus();
+            }
+          });
+        }
+        if (btnSendFriendReq) btnSendFriendReq.addEventListener('click', () => sendFriendRequestByUsername());
+        if (inpAddFriendName) {
+          inpAddFriendName.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); sendFriendRequestByUsername(); }
+          });
+        }
+        if (btnSendSoulmateReq) btnSendSoulmateReq.addEventListener('click', () => sendSoulmateRequestByUsername());
+        if (inpSoulmateName) {
+          inpSoulmateName.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); sendSoulmateRequestByUsername(); }
+          });
+        }
         if (btnSendFriendReq) btnSendFriendReq.addEventListener('click', () => sendFriendRequestByUsername());
         if (inpAddFriendName) {
           inpAddFriendName.addEventListener('keydown', (e) => {
