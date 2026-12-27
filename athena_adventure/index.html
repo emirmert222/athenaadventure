@@ -2124,6 +2124,7 @@
         <div class="music-spotify-box">
           <div class="music-spotify-controls">
             <button type="button" class="btn-primary green" id="btnOpenSpotifyInput" style="padding:9px 18px;font-size:0.86rem;">▶️ Müzik Aç (YouTube)</button>
+            <button type="button" class="btn-ghost hidden" id="btnNextQueueMusic" style="border-color:#7dd3fc;color:#e0f2fe;padding:8px 14px;font-size:0.8rem;">⏭ Sıradaki</button>
             <button type="button" class="btn-ghost hidden" id="btnStopSpotifyMusic" style="border-color:#ff6b6b;color:#ffc9c9;padding:8px 14px;font-size:0.8rem;">⏹ Müziği Kapat</button>
           </div>
           <div id="musicSpotifyForm" class="hidden" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
@@ -2132,6 +2133,10 @@
           </div>
           <div id="musicNowPlaying" style="font-size:0.78rem;font-weight:800;color:#bbf7d0;margin-top:8px;">Şu an çalan müzik yok.</div>
           <div id="musicSpotifyEmbedWrap" class="hidden"></div>
+          <div id="musicQueueWrap" class="hidden" style="margin-top:10px;text-align:left;background:rgba(0,0,0,0.28);border:1px solid rgba(167,139,250,0.35);border-radius:12px;padding:8px 10px;">
+            <div style="font-size:0.72rem;font-weight:900;color:#ddd6fe;margin-bottom:5px;">📜 Sıradaki Müzikler (<span id="musicQueueCount">0</span>/3)</div>
+            <div id="musicQueueList" style="display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
         </div>
         <!-- Müzik Odası Canlı Chat (Rekabetçi ile aynı sistem: max 3 satır, 3sn sonra silinir) -->
         <div id="musicChatWrap" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;margin:0 0 12px;">
@@ -7758,7 +7763,17 @@
         vm.onCloudChatSend = function (msgObj) {
           if (!vm.active || !vm.roomCode) return;
           vm.lastCloudChatId = msgObj.id;
-          update(ref(rtdb, 'vs_rooms/' + vm.roomCode), { lastChat: msgObj }).catch(() => {});
+          const roomCodeForDel = vm.roomCode;
+          update(ref(rtdb, 'vs_rooms/' + roomCodeForDel), { lastChat: msgObj }).catch(() => {});
+          // 3 saniye sonra mesaj ekrandan kaybolduğunda sunucudan da sil
+          window.setTimeout(() => {
+            get(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).then((snap) => {
+              const cur = snap.val();
+              if (cur && cur.id === msgObj.id) {
+                remove(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).catch(() => {});
+              }
+            }).catch(() => {});
+          }, 3000);
         };
 
         const origTick = vm.tick.bind(vm);
@@ -8166,21 +8181,28 @@
         const elMusicCount = document.getElementById('musicRoomCount');
         const elMusicSeatsGrid = document.getElementById('musicSeatsGrid');
         const btnOpenSpotify = document.getElementById('btnOpenSpotifyInput');
+        const btnNextQueue = document.getElementById('btnNextQueueMusic');
         const btnStopSpotify = document.getElementById('btnStopSpotifyMusic');
         const elSpotifyForm = document.getElementById('musicSpotifyForm');
         const inpSpotify = document.getElementById('musicSpotifyInput');
         const btnPlaySpotify = document.getElementById('btnPlaySpotifyLink');
         const elNowPlaying = document.getElementById('musicNowPlaying');
         const elSpotifyWrap = document.getElementById('musicSpotifyEmbedWrap');
+        const elMusicQueueWrap = document.getElementById('musicQueueWrap');
+        const elMusicQueueCount = document.getElementById('musicQueueCount');
+        const elMusicQueueList = document.getElementById('musicQueueList');
         const elMusicChatMessages = document.getElementById('musicChatMessages');
         const elMusicChatForm = document.getElementById('musicChatForm');
         const inpMusicChat = document.getElementById('musicChatInput');
 
         let MUSIC_ROOM_PATH = 'music_room';
         const MAX_MUSIC_SEATS = 4;
+        const MAX_MUSIC_QUEUE = 3;
         let mySeatIndex = -1;
         let unsubMusicRoom = null;
         let lastSpotifyEmbedUrl = '';
+        let currentMusicObj = null;
+        let currentMusicQueue = [];
         let musicChatMessages = [];
         let lastMusicChatId = '';
 
@@ -8280,11 +8302,14 @@
               cv.className = 'music-seat-canvas';
               cv.width = 108;
               cv.height = 82;
-              const mctx = cv.getContext('2d');
-              if (mctx && typeof window.drawMouseCharacterRef === 'function') {
-                window.drawMouseCharacterRef(mctx, 'souris', 54, 68, 0.94, 0, 0, true, seatData.cosmetics || null);
-              }
               card.appendChild(cv);
+              if (typeof window.drawMouseCharacterRef === 'function') {
+                const cctx = cv.getContext('2d');
+                if (cctx) {
+                  const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none' };
+                  window.drawMouseCharacterRef(cctx, 'souris', 54, 68, 0.96, 0, 0, true, cos);
+                }
+              }
 
               const couch = document.createElement('div');
               couch.className = 'music-seat-couch';
@@ -8295,10 +8320,10 @@
               nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
               card.appendChild(nameEl);
             } else {
-              const emptyTxt = document.createElement('div');
-              emptyTxt.className = 'music-seat-empty-text';
-              emptyTxt.textContent = 'Boş Koltuk';
-              card.appendChild(emptyTxt);
+              const emptyText = document.createElement('div');
+              emptyText.className = 'music-seat-empty-text';
+              emptyText.textContent = 'Boş Koltuk';
+              card.appendChild(emptyText);
 
               const couch = document.createElement('div');
               couch.className = 'music-seat-couch';
@@ -8310,7 +8335,37 @@
           if (elMusicCount) elMusicCount.textContent = String(count);
         }
 
+        function renderMusicQueue(queueObj) {
+          const list = Array.isArray(queueObj)
+            ? queueObj.filter(Boolean)
+            : (queueObj && typeof queueObj === 'object' ? Object.values(queueObj).filter(Boolean) : []);
+          list.sort((a, b) => (Number(a.addedAt) || 0) - (Number(b.addedAt) || 0));
+          currentMusicQueue = list.slice(0, MAX_MUSIC_QUEUE);
+
+          if (elMusicQueueCount) elMusicQueueCount.textContent = String(currentMusicQueue.length);
+          if (btnNextQueue) btnNextQueue.classList.toggle('hidden', currentMusicQueue.length === 0);
+          if (!elMusicQueueWrap || !elMusicQueueList) return;
+
+          if (currentMusicQueue.length === 0) {
+            elMusicQueueWrap.classList.add('hidden');
+            elMusicQueueList.innerHTML = '';
+            return;
+          }
+          elMusicQueueWrap.classList.remove('hidden');
+          elMusicQueueList.innerHTML = '';
+          currentMusicQueue.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,0.06);font-size:0.74rem;font-weight:700;color:#e9d5ff;';
+            const nameSpan = document.createElement('span');
+            nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+            nameSpan.textContent = (idx + 1) + '. ' + (item.title || 'YouTube Müziği') + ' (' + (item.byName || 'Oyuncu') + ')';
+            row.appendChild(nameSpan);
+            elMusicQueueList.appendChild(row);
+          });
+        }
+
         function renderSpotifyState(musicObj) {
+          currentMusicObj = musicObj && musicObj.embedUrl ? musicObj : null;
           if (!elNowPlaying || !elSpotifyWrap || !btnStopSpotify) return;
           const baseEmbedUrl = musicObj && musicObj.embedUrl ? String(musicObj.embedUrl) : '';
           const djName = musicObj && musicObj.byName ? String(musicObj.byName) : '';
@@ -8371,11 +8426,15 @@
               const remaining = Object.keys(seatsVal).filter((k) => seatsVal[k] && seatsVal[k].uid).length;
               if (remaining === 0) {
                 await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music'));
+                await remove(ref(rtdb, MUSIC_ROOM_PATH + '/queue'));
               }
             } catch (e) {}
           }
           // Çıkınca lokalde çalan müziği hemen durdur ve oynatıcıyı temizle
           lastSpotifyEmbedUrl = '';
+          currentMusicObj = null;
+          currentMusicQueue = [];
+          renderMusicQueue([]);
           if (elSpotifyWrap) {
             elSpotifyWrap.innerHTML = '';
             elSpotifyWrap.classList.add('hidden');
@@ -8454,6 +8513,7 @@
                 const data = snap.val() || {};
                 renderMusicSeats(data.seats || {});
                 renderSpotifyState(data.music || null);
+                renderMusicQueue(data.queue || []);
                 if (data.lastChat && data.lastChat.id && data.lastChat.id !== lastMusicChatId) {
                   lastMusicChatId = data.lastChat.id;
                   pushMusicChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
@@ -8492,18 +8552,55 @@
             const title = await fetchYouTubeTitle(videoId);
             const byName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             try {
-              await set(ref(rtdb, MUSIC_ROOM_PATH + '/music'), {
-                embedUrl: embedUrl,
-                title: title,
-                byName: byName,
-                updatedAt: Date.now()
-              });
+              if (currentMusicObj && currentMusicObj.embedUrl) {
+                if (currentMusicQueue.length >= MAX_MUSIC_QUEUE) {
+                  if (elNowPlaying) elNowPlaying.textContent = '⚠️ Sıra dolu! En fazla 3 müzik sıraya eklenebilir.';
+                  return;
+                }
+                const nextQueue = currentMusicQueue.concat([{
+                  embedUrl: embedUrl,
+                  title: title,
+                  byName: byName,
+                  addedAt: Date.now()
+                }]);
+                await set(ref(rtdb, MUSIC_ROOM_PATH + '/queue'), nextQueue);
+                if (elNowPlaying) elNowPlaying.textContent = '✅ Sıraya eklendi: ' + title + ' (' + nextQueue.length + '/' + MAX_MUSIC_QUEUE + ')';
+              } else {
+                await set(ref(rtdb, MUSIC_ROOM_PATH + '/music'), {
+                  embedUrl: embedUrl,
+                  title: title,
+                  byName: byName,
+                  updatedAt: Date.now()
+                });
+              }
               if (inpSpotify) inpSpotify.value = '';
               if (elSpotifyForm) elSpotifyForm.classList.add('hidden');
             } catch (e) {
               const code = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
               if (elNowPlaying) elNowPlaying.textContent = '🔴 Müzik başlatılamadı' + code;
             }
+          });
+        }
+        if (btnNextQueue) {
+          btnNextQueue.addEventListener('click', async () => {
+            if (currentMusicQueue.length === 0) return;
+            const nextTrack = currentMusicQueue[0];
+            const restQueue = currentMusicQueue.slice(1);
+            try {
+              await set(ref(rtdb, MUSIC_ROOM_PATH + '/music'), {
+                embedUrl: nextTrack.embedUrl,
+                title: nextTrack.title,
+                byName: nextTrack.byName,
+                updatedAt: Date.now()
+              });
+              await set(ref(rtdb, MUSIC_ROOM_PATH + '/queue'), restQueue.length > 0 ? restQueue : null);
+            } catch (e) {}
+          });
+        }
+        if (btnStopSpotify) {
+          btnStopSpotify.addEventListener('click', async () => {
+            await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music')).catch(() => {});
+            await remove(ref(rtdb, MUSIC_ROOM_PATH + '/queue')).catch(() => {});
           });
         }
         if (btnStopSpotify) {
@@ -8519,13 +8616,23 @@
             if (!txt) return;
             const name = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const pathForDel = MUSIC_ROOM_PATH;
             lastMusicChatId = id;
             pushMusicChatMessage(name, txt, id);
             inpMusicChat.value = '';
             try {
-              await update(ref(rtdb, MUSIC_ROOM_PATH), {
+              await update(ref(rtdb, pathForDel), {
                 lastChat: { id: id, name: name, text: txt, updatedAt: Date.now() }
               });
+              // 3 saniye sonra mesaj ekrandan kaybolduğunda sunucudan da sil
+              window.setTimeout(() => {
+                get(ref(rtdb, pathForDel + '/lastChat')).then((snap) => {
+                  const cur = snap.val();
+                  if (cur && cur.id === id) {
+                    remove(ref(rtdb, pathForDel + '/lastChat')).catch(() => {});
+                  }
+                }).catch(() => {});
+              }, 3000);
             } catch (err) {}
           });
         }
