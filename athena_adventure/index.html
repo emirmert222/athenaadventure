@@ -1727,7 +1727,7 @@
           </svg>
         </div>
         <h1 class="intro-title">Athena Adventure</h1>
-        <p class="intro-subtitle">Sürüm: 2.5 <span class="heart-beat">❤️</span></p>
+        <p class="intro-subtitle">Sürüm: 3.0 <span class="heart-beat">❤️</span></p>
         <div class="intro-actions">
           <button type="button" class="btn-primary" id="btnIntroStart">Başla ✨</button>
           <button type="button" class="btn-about" id="btnAbout">Hakkında</button>
@@ -3455,31 +3455,31 @@
             groundCheeseMinX = x + 115;
           } else if (roll < 0.84) {
             state.obstacles.push({ kind: 'barricade', x: x, w: 62, height: 42 });
-            spawnObstacleCheeseArc(x, 60);
-            const baseStep = vsActive ? (vsHard ? 355 : 415) : (state.selectedChar === 'souris' ? 440 : (isMaliketh ? 355 : 340));
-            stepDist = baseStep - diff * 60 + mapRand() * 70;
-            groundCheeseMinX = x + 120;
+            spawnObstacleCheeseArc(x, 66);
+            const baseStep = vsActive ? (vsHard ? 355 : 415) : (state.selectedChar === 'souris' ? 435 : (isMaliketh ? 355 : 340));
+            stepDist = baseStep - diff * 65 + mapRand() * 75;
+            groundCheeseMinX = x + 115;
           } else {
-            state.obstacles.push({ kind: 'snowball', x: x, w: 46, height: 46, vx: (isMaliketh ? -105 : -85) - diff * 75, rot: 0 });
-            spawnObstacleCheeseArc(x - 40, 62);
-            const baseStep = vsActive ? (vsHard ? 375 : 430) : (state.selectedChar === 'souris' ? 450 : (isMaliketh ? 375 : 360));
-            stepDist = baseStep - diff * 60 + mapRand() * 80;
-            groundCheeseMinX = x + 110;
+            const sbSpeed = -(120 + diff * 110 + mapRand() * 55);
+            state.obstacles.push({ kind: 'snowball', x: x + 60, w: 46, height: 46, vx: sbSpeed, rot: 0 });
+            spawnObstacleCheeseArc(x + 60, 72);
+            stepDist = (vsActive ? (vsHard ? 375 : 430) : 390) - diff * 60 + mapRand() * 80;
+            groundCheeseMinX = x + 160;
           }
 
-          state.nextSpawnX += stepDist;
-
-          // Düz zeminde en fazla 1 peynir (güvenli boşluklarda)
-          const groundCheeseMaxX = state.nextSpawnX - 115;
-          if (groundCheeseMaxX - groundCheeseMinX >= 40 && mapRand() < 0.65) {
-            const gx = groundCheeseMinX + (groundCheeseMaxX - groundCheeseMinX) * 0.5;
-            state.cheeses.push({
-              wx: gx,
-              h: 24,
-              collected: false,
-              bob: Math.random() * Math.PI * 2
-            });
+          if (groundCheeseMinX > 0 && mapRand() < 0.52) {
+            const count = 1 + Math.floor(mapRand() * 2);
+            for (let c = 0; c < count; c++) {
+              state.cheeses.push({
+                wx: groundCheeseMinX + c * 42,
+                h: 28,
+                collected: false,
+                bob: mapRand() * Math.PI * 2
+              });
+            }
           }
+
+          state.nextSpawnX = x + Math.max(255, stepDist);
         }
       }
 
@@ -3758,6 +3758,7 @@
         p.jumpBuffer = 0;
         p.flipping = true;
         p.flipAngle = 0;
+        p.doubleJumpAt = Date.now();
         p.squashX = 0.85;
         p.squashY = 1.2;
         if (state.selectedChar === 'athena') {
@@ -3769,6 +3770,9 @@
           spawnSparkBurst(p.worldX, p.h + 4, 16, '#38bdf8');
           spawnSparkBurst(p.worldX, p.h + 2, 10, '#ffd166');
           spawnPopup(p.worldX, p.h + 62, '⚡ Çift Zıplama!', '#7dd3fc');
+        }
+        if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
+          window.VsManager.sendImmediateState(true);
         }
       }
 
@@ -5632,7 +5636,7 @@
 
                 ctx.save();
                 ctx.globalAlpha = 1;
-                drawMouseCharacter(ctx, opChar, opx, opy, opScale, 0, opAng, false, opCosmetics);
+                drawMouseCharacter(ctx, opChar, opx, opy, opScale, eff.flipAngle || 0, opAng, false, opCosmetics);
 
                 // Rakip ünvanı, kullanıcı adı ve emojisi
                 ctx.translate(opx, opy);
@@ -6103,6 +6107,13 @@
         }
       }
 
+      function syncAbilitiesModal() {
+        const isAthena = activeTitleModalChar === 'athena';
+        if (dom.modalAthenaAbilitiesPanel) {
+          dom.modalAthenaAbilitiesPanel.classList.toggle('hidden', !isAthena);
+        }
+      }
+
       function syncSelectUI() {
         const ch = state.selectedChar;
         const aOpen = canPlayChar('athena');
@@ -6282,1362 +6293,26 @@
         }
 
         if (dom.hudVsPill) {
-          const showVs = !!(window.VsManager && window.VsManager.active);
+          const showVs = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode);
           dom.hudVsPill.classList.toggle('hidden', !showVs);
-          if (showVs && window.VsManager.opponent) {
-            if (dom.hudVsLabel) dom.hudVsLabel.textContent = '⚔️ ' + (window.VsManager.opponent.name || 'Rakip');
-            if (dom.hudVsScore) dom.hudVsScore.textContent = fmtTR(window.VsManager.opponent.score || 0);
-          }
-        }
-
-        if (dom.btnFireball && hasFireballAbility()) {
-          const cooling = state.fireballCooldown > 0;
-          dom.btnFireball.classList.toggle('cooling', cooling);
-          if (dom.fireballText) dom.fireballText.textContent = cooling ? Math.ceil(state.fireballCooldown) + 's' : 'ATEŞ TOPU';
-        }
-        if (dom.btnSnowflake && hasSnowflakeAbility()) {
-          const cooling = state.snowflakeCooldown > 0;
-          dom.btnSnowflake.classList.toggle('cooling', cooling);
-          if (dom.snowflakeText) dom.snowflakeText.textContent = cooling ? Math.ceil(state.snowflakeCooldown) + 's' : 'KAR TANESİ';
-        }
-        if (dom.btnIceTriangle && hasIceTriangleAbility()) {
-          const active = state.iceTriangleTimer > 0;
-          const cooling = !active && state.iceTriangleCooldown > 0;
-          dom.btnIceTriangle.classList.toggle('active', active);
-          dom.btnIceTriangle.classList.toggle('cooling', cooling);
-          if (dom.iceTriangleText) {
-            dom.iceTriangleText.textContent = active
-              ? Math.ceil(state.iceTriangleTimer) + 's'
-              : (cooling ? Math.ceil(state.iceTriangleCooldown) + 's' : 'BUZ ÜÇGENİ');
-          }
-        }
-        if (dom.btnGhost && hasGhostAbility()) {
-          const active = state.ghostTimer > 0;
-          const cooling = !active && state.ghostCooldown > 0;
-          dom.btnGhost.classList.toggle('active', active);
-          dom.btnGhost.classList.toggle('cooling', cooling);
-          if (dom.ghostText) {
-            dom.ghostText.textContent = active
-              ? Math.ceil(state.ghostTimer) + 's'
-              : (cooling ? Math.ceil(state.ghostCooldown) + 's' : 'HAYALET');
-          }
-        }
-      }
-
-      window.SaveManager = SaveManager;
-      window.getCurrentTitleInfo = getCurrentTitleInfo;
-      window.getTitleTierClass = getTitleTierClass;
-      window.drawMouseCharacterRef = drawMouseCharacter;
-      window.syncGameUI = function () {
-        syncSelectUI();
-        updateHUD();
-      };
-      window.selectDefaultSouris = function () {
-        state.selectedChar = 'souris';
-        syncSelectUI();
-        updateHUD();
-      };
-      window.startVsMatchAuto = function () {
-        if (window._vsReturnTimer) {
-          window.clearTimeout(window._vsReturnTimer);
-          window._vsReturnTimer = null;
-        }
-        if (dom.vsModal) dom.vsModal.classList.add('hidden');
-        if (typeof window.startVsWithCountdown === 'function') {
-          window.startVsWithCountdown(state.selectedChar);
-        } else {
-          startGame(state.selectedChar);
-        }
-      };
-
-      window.startVsWithCountdown = function (charId) {
-        if (window._vsCountdownTimer) {
-          window.clearInterval(window._vsCountdownTimer);
-          window._vsCountdownTimer = null;
-        }
-        const overlay = document.getElementById('vsCountdownOverlay');
-        const numEl = document.getElementById('vsCountdownNum');
-        if (!overlay || !numEl) {
-          startGame(charId);
-          return;
-        }
-        if (dom.vsModal) dom.vsModal.classList.add('hidden');
-        let count = 3;
-        numEl.textContent = String(count);
-        numEl.style.color = '#ffe066';
-        overlay.classList.remove('hidden');
-        MusicEngine.playJump();
-
-        window._vsCountdownTimer = window.setInterval(function () {
-          count--;
-          if (count > 0) {
-            numEl.textContent = String(count);
-            numEl.style.color = count === 2 ? '#7dd3fc' : '#ff85b3';
-            MusicEngine.playJump();
-          } else {
-            window.clearInterval(window._vsCountdownTimer);
-            window._vsCountdownTimer = null;
-            overlay.classList.add('hidden');
-            MusicEngine.playUnlock();
-            startGame(charId);
-          }
-        }, 1000);
-      };
-
-      window.VsManager = {
-        active: false,
-        roomCode: '',
-        role: 'host',
-        playerId: 'p_' + Math.random().toString(36).slice(2, 8),
-        joinedAt: 0,
-        maxPlayers: 4,
-        players: {},
-        opponents: {},
-        _opEffects: {},
-        channel: null,
-        opponent: null,
-        waitingInLobby: false,
-        matchInProgress: false,
-        syncTimer: 0,
-        lastPayload: null,
-        onCloudSettingsUpdate: null,
-        onCloudChatSend: null,
-        onCloudMatchStart: null,
-        onCloudStateImmediate: null,
-        onCloudRoundEnd: null,
-        lastMatchStartId: '',
-        lastRoundEndId: '',
-        mapSeed: 0,
-        chatMessages: [],
-        lastCloudChatId: '',
-        settings: {
-          speed: 25,
-          obstacleFreq: 'classic',
-          doubleJump: false,
-          brake: false
-        },
-        getOtherPlayersCount: function () {
-          const selfId = this.playerId;
-          return Object.keys(this.players || {}).filter((id) => id !== selfId).length;
-        },
-        getPlayerCount: function () {
-          return Object.keys(this.players || {}).length;
-        },
-        renderPlayersList: function () {
-          if (!dom.vsPlayersBox || !dom.vsPlayersList) return;
-          const inRoom = !!(this.active && this.roomCode);
-          dom.vsPlayersBox.classList.toggle('hidden', !inRoom);
-          if (!inRoom) {
-            dom.vsPlayersList.innerHTML = '';
-            return;
-          }
-          const list = Object.values(this.players || {}).filter(Boolean);
-          list.sort((a, b) => {
-            if (a.role === 'host' && b.role !== 'host') return -1;
-            if (b.role === 'host' && a.role !== 'host') return 1;
-            return (Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0);
-          });
-          if (dom.vsPlayersCount) dom.vsPlayersCount.textContent = String(list.length);
-          dom.vsPlayersList.innerHTML = '';
-          list.forEach((p) => {
-            const chip = document.createElement('span');
-            const isHost = p.role === 'host';
-            const isMe = p.id === this.playerId;
-            chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;' +
-              (isHost
-                ? 'background:rgba(255,212,59,0.18);border:1px solid rgba(255,212,59,0.65);color:#ffe8a3;'
-                : 'background:rgba(125,211,252,0.15);border:1px solid rgba(125,211,252,0.45);color:#e0f2fe;');
-            chip.textContent = (isHost ? '👑 ' : '🐭 ') + (p.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
-            dom.vsPlayersList.appendChild(chip);
-          });
-        },
-        updateLobbyState: function () {
-          if (!this.active || !this.roomCode) {
-            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-            return;
-          }
-          const count = this.getPlayerCount();
-          if (this.waitingInLobby) {
-            this.setStatus('⏳ Yarışma devam ediyor lütfen bekleyin!');
-            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-            return;
-          }
-          if (this.role === 'host') {
-            this.setStatus('🏠 Oda: ' + this.roomCode + ' (' + count + '/' + this.maxPlayers + ') — ' + (count > 1 ? 'Oyuncular hazır!' : 'Katılım bekleniyor...'));
-            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.toggle('hidden', count < 2);
-          } else {
-            this.setStatus('⏳ Kurucudan yanıt bekleniyor... (Oda: ' + this.roomCode + ' · ' + count + '/' + this.maxPlayers + ')');
-            if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-          }
-        },
-        onRoundFinished: function () {
-          if (!this.active || !this.roomCode) return;
-          const wasWaiting = this.waitingInLobby;
-          this.waitingInLobby = false;
-          this.matchInProgress = false;
-          this.updateLobbyState();
-          if (wasWaiting) {
-            showToast('🏁 Yarışma bitti! Yeni tur başlatılabilir.', '', 2800);
-          }
-        },
-        resetOpponentEffects: function () {
-          this.opponents = {};
-          this._opEffects = {};
-          this.opponent = null;
-        },
-        getAllOpponents: function () {
-          const list = [];
-          const keys = Object.keys(this.opponents || {});
-          const now = Date.now();
-          for (let i = 0; i < keys.length; i++) {
-            const op = this.opponents[keys[i]];
-            if (!op || op.id === this.playerId) continue;
-            if (this.lastMatchStartId && op.matchId && op.matchId !== this.lastMatchStartId) continue;
-            if (op.updatedAt && (now - op.updatedAt) > 8000) continue;
-            list.push(op);
-          }
-          return list;
-        },
-        getAliveOpponents: function () {
-          return this.getAllOpponents().filter((op) => !!op.alive);
-        },
-        getSmoothOpState: function (op) {
-          const id = op.id || 'op';
-          const targetX = Number(op.worldX) || 0;
-          const targetH = Number(op.h) || 0;
-          const targetAng = Number(op.angle) || 0;
-          let eff = this._opEffects[id];
-          if (!eff) {
-            eff = { x: targetX, h: targetH, ang: targetAng, lastAlive: true, lastDeadAt: 0, emoji: null, emojiTimer: 0, lastEmojiAt: 0 };
-            this._opEffects[id] = eff;
-          } else if (eff.x === undefined || Math.abs(targetX - eff.x) > 350) {
-            eff.x = targetX;
-            eff.h = targetH;
-            eff.ang = targetAng;
-          } else {
-            eff.x += (targetX - eff.x) * 0.22;
-            eff.h += (targetH - eff.h) * 0.22;
-            eff.ang += (targetAng - eff.ang) * 0.22;
-          }
-          return eff;
-        },
-        buildStatePayload: function (isAlive) {
-          const titleInfo = getCurrentTitleInfo(state.selectedChar);
-          return {
-            id: this.playerId,
-            matchId: this.lastMatchStartId || '',
-            name: getCharDisplayName(state.selectedChar),
-            titleDisplay: titleInfo.display,
-            titleTier: titleInfo.tier,
-            charId: state.selectedChar,
-            cosmetics: {
-              fur: SaveManager.getSourisFur(),
-              hat: SaveManager.getSourisHat(),
-              lens: SaveManager.getSourisLens(),
-              face: SaveManager.getSourisFace(),
-              scarf: SaveManager.getSourisScarf()
-            },
-            worldX: Math.round(state.player.worldX),
-            h: Math.round(state.player.h),
-            angle: Number((state.player.angle || 0).toFixed(3)),
-            score: Math.floor(state.score),
-            alive: !!isAlive,
-            emoji: (isAlive && state.emojiTimer > 0) ? state.activeEmoji : null,
-            emojiAt: state.emojiAt || 0,
-            deadAt: isAlive ? 0 : (state.deadAt || Date.now()),
-            updatedAt: Date.now()
-          };
-        },
-        sendImmediateState: function (isAlive) {
-          if (!this.active || !this.roomCode) return;
-          const payload = this.buildStatePayload(isAlive);
-          this.lastPayload = payload;
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'state', senderId: this.playerId, role: this.role, payload: payload });
-            } catch (e) {}
-          }
-          if (typeof this.onCloudStateImmediate === 'function') {
-            this.onCloudStateImmediate(payload);
-          }
-        },
-        broadcastRoundEnd: function () {
-          if (!this.active || !this.roomCode) return;
-          const roundEndId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          this.lastRoundEndId = roundEndId;
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'roundEnd', senderId: this.playerId, roundEndId: roundEndId });
-            } catch (e) {}
-          }
-          if (typeof this.onCloudRoundEnd === 'function') {
-            this.onCloudRoundEnd(roundEndId);
-          }
-        },
-        handleOpponentState: function (payload) {
-          if (!payload || typeof payload !== 'object') return;
-          const id = payload.id || 'op';
-          if (id === this.playerId) return;
-          if (this.lastMatchStartId && payload.matchId && payload.matchId !== this.lastMatchStartId) return;
-
-          this.opponents[id] = payload;
-          let eff = this._opEffects[id];
-          if (!eff) {
-            eff = {
-              x: Number(payload.worldX) || 0,
-              h: Number(payload.h) || 0,
-              ang: Number(payload.angle) || 0,
-              lastAlive: true,
-              lastDeadAt: 0,
-              emoji: null,
-              emojiTimer: 0,
-              lastEmojiAt: 0
-            };
-            this._opEffects[id] = eff;
-          }
-
-          // Rakip yeni bir emojiye bastıysa göster
-          if (payload.emoji && payload.emojiAt && payload.emojiAt !== eff.lastEmojiAt) {
-            eff.lastEmojiAt = payload.emojiAt;
-            eff.emoji = payload.emoji;
-            eff.emojiTimer = 2.0;
-          }
-
-          // Rakip öldüyse parçacık patlaması (ölüm efekti) oluştur
-          if (payload.alive === false) {
-            const deadStamp = Number(payload.deadAt) || 1;
-            if (eff.lastAlive || (deadStamp && deadStamp !== eff.lastDeadAt)) {
-              eff.lastAlive = false;
-              eff.lastDeadAt = deadStamp;
-              eff.emoji = null;
-              eff.emojiTimer = 0;
-              if (state.mode === 'playing' || state.mode === 'vs_ending') {
-                const deathX = eff.x !== undefined ? eff.x : (Number(payload.worldX) || 0);
-                const deathH = eff.h !== undefined ? eff.h : (Number(payload.h) || 0);
-                const opChar = CHAR_CONFIG[payload.charId] ? payload.charId : 'souris';
-                const opName = payload.name || 'Rakip';
-                spawnDeathEffect(deathX, deathH, opChar);
-                spawnPopup(deathX, deathH + 58, '💀 ' + opName + ' elendi', '#ff8fa3');
-                showToast('💀 ' + opName + ' elendi', '', 2600);
+          if (showVs) {
+            const ops = (window.VsManager.getAllOpponents ? window.VsManager.getAllOpponents() : [])
+              .slice()
+              .sort(function (a, b) { return (Number(b.score) || 0) - (Number(a.score) || 0); });
+            if (ops.length === 1) {
+              const op = ops[0];
+              if (dom.hudVsLabel) dom.hudVsLabel.textContent = '⚔️ ' + (op.name || 'Rakip') + (op.alive === false ? ' 💀' : '');
+              if (dom.hudVsScore) dom.hudVsScore.textContent = fmtTR(Number(op.score) || 0);
+            } else if (ops.length > 1) {
+              if (dom.hudVsLabel) dom.hudVsLabel.textContent = '⚔️ Rakipler (' + ops.length + ')';
+              if (dom.hudVsScore) {
+                dom.hudVsScore.textContent = ops.map(function (op) {
+                  return (op.name || 'Rakip') + ': ' + fmtTR(Number(op.score) || 0) + (op.alive === false ? '💀' : '');
+                }).join(' · ');
               }
-            }
-          } else {
-            eff.lastAlive = true;
-          }
-
-          const aliveOps = this.getAliveOpponents();
-          this.opponent = aliveOps[0] || payload;
-          if (this.waitingInLobby && aliveOps.length === 0) {
-            this.onRoundFinished();
-          }
-        },
-        syncAllOpponentStates: function (statesObj) {
-          const validIds = {};
-          if (statesObj && typeof statesObj === 'object') {
-            Object.keys(statesObj).forEach((id) => {
-              if (id === this.playerId || !statesObj[id]) return;
-              validIds[id] = true;
-              this.handleOpponentState(statesObj[id]);
-            });
-          }
-          Object.keys(this.opponents || {}).forEach((id) => {
-            if (!validIds[id]) delete this.opponents[id];
-          });
-          const aliveOps = this.getAliveOpponents();
-          this.opponent = aliveOps[0] || this.getAllOpponents()[0] || null;
-          if (this.waitingInLobby && aliveOps.length === 0) {
-            this.onRoundFinished();
-          }
-        },
-        renderChat: function () {
-          if (!dom.vsChatMessages) return;
-          dom.vsChatMessages.innerHTML = '';
-          const list = this.chatMessages.slice(-3);
-          for (let i = 0; i < list.length; i++) {
-            const m = list[i];
-            const el = document.createElement('div');
-            el.className = 'vs-chat-msg';
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'vs-chat-name';
-            nameSpan.textContent = (m.name || 'Oyuncu') + ':';
-            const textSpan = document.createElement('span');
-            textSpan.textContent = m.text || '';
-            el.appendChild(nameSpan);
-            el.appendChild(textSpan);
-            dom.vsChatMessages.appendChild(el);
-          }
-        },
-        pushChatMessage: function (name, text, id) {
-          const cleanText = String(text || '').trim().slice(0, 60);
-          if (!cleanText) return;
-          const msgId = id || (Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-          if (this.chatMessages.some(function (m) { return m.id === msgId; })) return;
-          this.chatMessages.push({
-            id: msgId,
-            name: String(name || 'Oyuncu').trim().slice(0, 16),
-            text: cleanText
-          });
-          if (this.chatMessages.length > 3) {
-            this.chatMessages = this.chatMessages.slice(-3);
-          }
-          this.renderChat();
-          const self = this;
-          window.setTimeout(function () {
-            self.chatMessages = self.chatMessages.filter(function (m) { return m.id !== msgId; });
-            self.renderChat();
-          }, 3000);
-        },
-        sendChat: function (text) {
-          const cleanText = String(text || '').trim().slice(0, 60);
-          if (!cleanText || !this.active) return;
-          const name = getCharDisplayName(state.selectedChar);
-          const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          const msgObj = { id: id, name: name, text: cleanText, updatedAt: Date.now() };
-          this.pushChatMessage(name, cleanText, id);
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'chat', role: this.role, chat: msgObj });
-            } catch (e) {}
-          }
-          if (typeof this.onCloudChatSend === 'function') {
-            this.onCloudChatSend(msgObj);
-          }
-        },
-        setStatus: function (msg) {
-          if (dom.vsStatus) dom.vsStatus.textContent = msg;
-        },
-        syncSettingsUI: function () {
-          const panel = document.getElementById('vsSettingsPanel');
-          if (!panel) return;
-          const showPanel = !!(this.roomCode && this.role === 'host');
-          panel.classList.toggle('hidden', !showPanel);
-          panel.querySelectorAll('.vs-speed-btn').forEach((btn) => {
-            const rawSp = btn.getAttribute('data-speed');
-            const sp = rawSp === 'classic' ? 'classic' : Number(rawSp);
-            btn.style.borderColor = sp === this.settings.speed ? '#7dd3fc' : 'rgba(255,255,255,0.25)';
-            btn.style.background = sp === this.settings.speed ? 'rgba(125,211,252,0.28)' : 'rgba(255,255,255,0.1)';
-          });
-          panel.querySelectorAll('.vs-freq-btn').forEach((btn) => {
-            const fq = btn.getAttribute('data-freq');
-            btn.style.borderColor = fq === this.settings.obstacleFreq ? '#7dd3fc' : 'rgba(255,255,255,0.25)';
-            btn.style.background = fq === this.settings.obstacleFreq ? 'rgba(125,211,252,0.28)' : 'rgba(255,255,255,0.1)';
-          });
-          const chkDj = document.getElementById('vsOptDoubleJump');
-          if (chkDj) chkDj.checked = !!this.settings.doubleJump;
-          const chkBr = document.getElementById('vsOptBrake');
-          if (chkBr) chkBr.checked = !!this.settings.brake;
-        },
-        broadcastSettings: function () {
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'settings', role: this.role, settings: this.settings });
-            } catch (e) {}
-          }
-          if (typeof this.onCloudSettingsUpdate === 'function') {
-            this.onCloudSettingsUpdate(this.settings);
-          }
-        },
-        broadcastMatchStart: function () {
-          const startId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          const startAt = Date.now();
-          const seed = Math.floor(1 + Math.random() * 2147483646);
-          this.lastMatchStartId = startId;
-          this.mapSeed = seed;
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'matchStart', role: this.role, startId: startId, startAt: startAt, seed: seed });
-            } catch (e) {}
-          }
-          if (typeof this.onCloudMatchStart === 'function') {
-            this.onCloudMatchStart(startId, startAt, seed);
-          }
-        },
-        leaveRoom: function () {
-          if (this.channel) {
-            try { this.channel.close(); } catch (e) {}
-            this.channel = null;
-          }
-          this.active = false;
-          this.roomCode = '';
-          this.opponent = null;
-          this.opponents = {};
-          this._opEffects = {};
-          this.waitingInLobby = false;
-          this.matchInProgress = false;
-          this.players = {};
-          this.syncSettingsUI();
-          this.renderPlayersList();
-          if (dom.vsEntryActions) dom.vsEntryActions.classList.remove('hidden');
-          if (dom.vsJoinCodeWrap) dom.vsJoinCodeWrap.classList.add('hidden');
-          if (dom.vsCodeInput) dom.vsCodeInput.value = '';
-          this.setStatus('Hazır — Oda kur veya bir odaya katıl.');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-        },
-        openChannel: function (code) {
-          this.roomCode = String(code);
-          this.active = true;
-          this.joinedAt = Date.now();
-          this.opponent = null;
-          const myName = getCharDisplayName(state.selectedChar);
-          this.players = {};
-          this.players[this.playerId] = { id: this.playerId, name: myName, role: this.role, joinedAt: this.joinedAt };
-          if (dom.vsEntryActions) dom.vsEntryActions.classList.add('hidden');
-          if (dom.vsJoinCodeWrap) dom.vsJoinCodeWrap.classList.add('hidden');
-          if (this.channel) {
-            try { this.channel.close(); } catch (e) {}
-          }
-          try {
-            if (typeof BroadcastChannel === 'function') {
-              this.channel = new BroadcastChannel('athena_vs_' + this.roomCode);
-              this.channel.onmessage = (ev) => {
-                const msg = ev && ev.data;
-                if (!msg || msg.senderId === this.playerId) return;
-                if (msg.type === 'join') {
-                  if (this.getPlayerCount() >= this.maxPlayers && !this.players[msg.senderId]) {
-                    this.channel.postMessage({ type: 'roomFull', targetId: msg.senderId, senderId: this.playerId });
-                    return;
-                  }
-                  const otherName = msg.name || 'Rakip';
-                  this.players[msg.senderId] = { id: msg.senderId, name: otherName, role: msg.role || 'guest', joinedAt: Date.now() };
-                  this.renderPlayersList();
-                  if (this.role === 'host') {
-                    this.channel.postMessage({ type: 'roster', senderId: this.playerId, players: this.players, settings: this.settings });
-                    showToast('🎮 ' + otherName + ' odaya katıldı! (' + this.getPlayerCount() + '/' + this.maxPlayers + ')', '', 2800);
-                  }
-                  this.updateLobbyState();
-                } else if (msg.type === 'roster' && msg.players) {
-                  this.players = Object.assign({}, msg.players, this.players);
-                  if (msg.settings && this.role === 'guest') this.settings = msg.settings;
-                  this.renderPlayersList();
-                  this.updateLobbyState();
-                } else if (msg.type === 'roomFull' && msg.targetId === this.playerId) {
-                  this.leaveRoom();
-                  this.setStatus('⚠️ Bu oda dolu! (Maksimum 4 kişi)');
-                  showToast('⚠️ Oda dolu! (Maksimum 4 kişi)', '', 2800);
-                } else if (msg.type === 'settings' && this.role === 'guest' && msg.settings) {
-                  this.settings = msg.settings;
-                  this.syncSettingsUI();
-                } else if (msg.type === 'matchStart' && this.role === 'guest' && msg.startId && msg.startId !== this.lastMatchStartId) {
-                  this.lastMatchStartId = msg.startId;
-                  this.mapSeed = Number(msg.seed) || hashSeedString(msg.startId);
-                  if (dom.vsModal) dom.vsModal.classList.add('hidden');
-                  if (typeof window.startVsMatchAuto === 'function') window.startVsMatchAuto();
-                } else if (msg.type === 'roundEnd' && msg.roundEndId && msg.roundEndId !== this.lastRoundEndId) {
-                  this.lastRoundEndId = msg.roundEndId;
-                  this.onRoundFinished();
-                } else if (msg.type === 'chat' && msg.chat) {
-                  this.pushChatMessage(msg.chat.name, msg.chat.text, msg.chat.id);
-                } else if (msg.type === 'state' && msg.payload) {
-                  this.handleOpponentState(msg.payload);
-                  if (msg.senderId) {
-                    this.players[msg.senderId] = { id: msg.senderId, name: msg.payload.name || 'Rakip', role: msg.role || 'guest' };
-                    this.renderPlayersList();
-                  }
-                }
-              };
-              this.channel.postMessage({ type: 'join', senderId: this.playerId, role: this.role, name: myName });
-            }
-          } catch (e) {}
-          this.syncSettingsUI();
-          this.renderPlayersList();
-        },
-        createRoom: function () {
-          const code = String(Math.floor(1000 + Math.random() * 9000));
-          this.role = 'host';
-          this.openChannel(code);
-          this.setStatus('🏠 Oda kuruldu! Kod: ' + code + ' (1/4) — Birinin katılması bekleniyor...');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-          this.broadcastSettings();
-        },
-        joinRoom: function (code) {
-          if (!/^\d{4}$/.test(code)) {
-            this.setStatus('⚠️ Lütfen 4 haneli bir oda kodu gir.');
-            return;
-          }
-          this.role = 'guest';
-          this.openChannel(code);
-          this.setStatus('⏳ Kurucudan yanıt bekleniyor... (Oda: ' + code + ')');
-          if (dom.btnVsStartMatch) dom.btnVsStartMatch.classList.add('hidden');
-        },
-        tick: function (dt) {
-          if (!this.active || state.mode !== 'playing') return;
-          this.syncTimer += dt;
-          if (this.syncTimer < 0.08) return;
-          this.syncTimer = 0;
-          const payload = this.buildStatePayload(state.mode === 'playing');
-          this.lastPayload = payload;
-          if (this.channel) {
-            try {
-              this.channel.postMessage({ type: 'state', senderId: this.playerId, role: this.role, payload: payload });
-            } catch (e) {}
-          }
-        }
-      };
-
-      /* =====================================================================
-         16. SOURIS MARKET, ÜNVAN VE PROFİL MODALLARI
-         ===================================================================== */
-      const SHOP_ITEMS = {
-        furs: [
-          { id: 'brown', name: 'Klasik', price: 0, color: '#9c6644' },
-          { id: 'white', name: 'Beyaz', price: 0, color: '#f1f5f9' },
-          { id: 'black', name: 'Gece Siyahı', price: 150, color: '#1a1d20' },
-          { id: 'pink', name: 'Pembe', price: 150, color: '#ff6ea8' },
-          { id: 'purple', name: 'Mor', price: 150, color: '#845ef7' },
-          { id: 'blue', name: 'Mavi', price: 150, color: '#228be6' },
-          { id: 'yellow', name: 'Sarı', price: 150, color: '#fcc419' },
-          { id: 'green', name: 'Yeşil', price: 150, color: '#40c057' },
-          { id: 'orange', name: 'Turuncu', price: 150, color: '#fd7e14' }
-        ],
-        hats: [
-          { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
-          { id: 'santa', name: 'Noel Şapkası', price: 100, icon: '🎅' },
-          { id: 'fes', name: 'Fes', price: 120, icon: '🎩' },
-          { id: 'pink_headphones', name: 'Pembe Kulaklık', price: 200, icon: '🎧' },
-          { id: 'cem_karaca', name: 'Cem Karaca', price: 200, icon: '🎩' },
-          { id: 'jack_sparrow', name: 'Jack Sparrow', price: 200, icon: '🏴‍☠️' },
-          { id: 'davy_jones', name: 'Davy Jones', price: 300, icon: '🐙' }
-        ],
-        lenses: [
-          { id: 'none', name: 'Doğal', price: 0, color: '#1f1620' },
-          { id: 'blue', name: 'Mavi', price: 0, color: '#228be6' },
-          { id: 'green', name: 'Yeşil', price: 0, color: '#40c057' },
-          { id: 'red', name: 'Kızıl', price: 100, color: '#e03131' }
-        ],
-        faces: [
-          { id: 'none', name: 'Yok', price: 0, icon: '🐭' },
-          { id: 'scream', name: 'Ghostface', price: 250, icon: '👻' },
-          { id: 'myers', name: 'Myers', price: 250, icon: '🔪' },
-          { id: 'saw', name: 'Testere', price: 300, icon: '🤡' },
-          { id: 'cem_karaca', name: 'Cem Karaca', price: 200, icon: '🕶️' },
-          { id: 'spiderman', name: 'Spiderman', price: 300, icon: '🕷️' },
-          { id: 'davy_jones', name: 'Davy Jones', price: 300, icon: '🐙' }
-        ],
-        scarves: [
-          { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
-          { id: 'red_striped', name: 'Kırmızı Atkı', price: 60, color: '#e03131' },
-          { id: 'blue_striped', name: 'Mavi Atkı', price: 60, color: '#228be6' },
-          { id: 'green_striped', name: 'Yeşil Atkı', price: 60, color: '#2f9e44' },
-          { id: 'pink_striped', name: 'Pembe Atkı', price: 60, color: '#ff6ea8' },
-          { id: 'yellow_striped', name: 'Sarı Atkı', price: 60, color: '#fcc419' },
-          { id: 'purple_striped', name: 'Mor Atkı', price: 60, color: '#845ef7' },
-          { id: 'orange_striped', name: 'Turuncu Atkı', price: 60, color: '#fd7e14' },
-          { id: 'black_striped', name: 'Siyah Atkı', price: 80, color: '#212529' },
-          { id: 'red_bowtie', name: 'Kırmızı Papyon', price: 120, icon: '🎀' }
-        ],
-        hands: [
-          { id: 'none', name: 'Yok', price: 0, icon: '🚫' },
-          { id: 'tr_flag', name: 'Türk Bayrağı', price: 0, icon: '🇹🇷' },
-          { id: 'zulfikar', name: 'Zülfikar Kılıcı', price: 500, icon: '⚔️' }
-        ]
-      };
-
-      let activeShopCat = 'furs';
-      let shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null, hands: null };
-
-      function drawShopPreview() {
-        if (!dom.shopPreviewCanvas) return;
-        const sctx = dom.shopPreviewCanvas.getContext('2d');
-        if (!sctx) return;
-        sctx.clearRect(0, 0, dom.shopPreviewCanvas.width, dom.shopPreviewCanvas.height);
-        // Market önizlemesindeki fare için canlı zıplama ve kayak salınımı animasyonu
-        const py = dom.shopPreviewCanvas.height * 0.84 - Math.abs(Math.sin(state.time * 4.0)) * 7;
-        const tilt = Math.sin(state.time * 4.0) * 0.06;
-        const previewCosmetics = {
-          fur: shopPreview.furs || SaveManager.getSourisFur(),
-          hat: shopPreview.hats || SaveManager.getSourisHat(),
-          lens: shopPreview.lenses || SaveManager.getSourisLens(),
-          face: shopPreview.faces || SaveManager.getSourisFace(),
-          scarf: shopPreview.scarves || SaveManager.getSourisScarf(),
-          hand: shopPreview.hands || SaveManager.getSourisHand()
-        };
-        drawMouseCharacter(sctx, 'souris', dom.shopPreviewCanvas.width * 0.5, py, 1.15, 0, tilt, true, previewCosmetics);
-      }
-
-      function drawShopItemThumb(thumbCanvas, cat, item) {
-        const c = thumbCanvas.getContext('2d');
-        if (!c) return;
-        const w = thumbCanvas.width;
-        const h = thumbCanvas.height;
-        c.clearRect(0, 0, w, h);
-
-        // "Yok" (none) seçenekleri için sade çizim
-        if (item.id === 'none' && cat !== 'lenses' && cat !== 'faces') {
-          c.save();
-          c.translate(w * 0.5, h * 0.5);
-          c.strokeStyle = 'rgba(207, 224, 245, 0.55)';
-          c.lineWidth = 3;
-          c.beginPath(); c.arc(0, 0, 15, 0, Math.PI * 2); c.stroke();
-          c.beginPath(); c.moveTo(-10, -10); c.lineTo(10, 10); c.stroke();
-          c.restore();
-          return;
-        }
-
-        // Kürkler: Farenin ilgili kürklü gerçek önizlemesi
-        if (cat === 'furs') {
-          const prevFur = SaveManager.data.sourisFur;
-          const prevHat = SaveManager.data.sourisHat;
-          const prevLens = SaveManager.data.sourisLens;
-          const prevFace = SaveManager.data.sourisFace;
-          const prevScarf = SaveManager.data.sourisScarf;
-          SaveManager.data.sourisFur = item.id;
-          SaveManager.data.sourisHat = 'none';
-          SaveManager.data.sourisLens = 'none';
-          SaveManager.data.sourisFace = 'none';
-          SaveManager.data.sourisScarf = 'none';
-          drawMouseCharacter(c, 'souris', w * 0.52, h * 0.84, 0.88, 0, 0, true);
-          SaveManager.data.sourisFur = prevFur;
-          SaveManager.data.sourisHat = prevHat;
-          SaveManager.data.sourisLens = prevLens;
-          SaveManager.data.sourisFace = prevFace;
-          SaveManager.data.sourisScarf = prevScarf;
-          return;
-        }
-
-        // Şapkalar: Her şapkanın kendi oyun içi çizimi
-        if (cat === 'hats') {
-          c.save();
-          c.translate(w * 0.5, h * 0.62);
-          c.scale(1.85, 1.85);
-          if (item.id === 'santa') {
-            c.fillStyle = '#e03131';
-            c.strokeStyle = '#7a1010';
-            c.lineWidth = 1.2;
-            c.beginPath();
-            c.moveTo(-10, 3);
-            c.quadraticCurveTo(-2, -15, 13, -10);
-            c.quadraticCurveTo(6, -3, 9, 3);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.fillStyle = '#ffffff';
-            c.beginPath(); safeRoundRect(c, -11.5, 0, 22, 5.5, 2.8); c.fill();
-            c.beginPath(); c.arc(13.5, -9.5, 3.6, 0, Math.PI * 2); c.fill();
-          } else if (item.id === 'fes') {
-            c.fillStyle = '#9b1c1c';
-            c.strokeStyle = '#4a0d0d';
-            c.lineWidth = 1.2;
-            c.beginPath();
-            c.moveTo(-8, 4);
-            c.lineTo(-6, -10);
-            c.quadraticCurveTo(0, -12.5, 6, -10);
-            c.lineTo(8, 4);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.fillStyle = '#ffd43b';
-            c.fillRect(-7.2, 0.5, 14.4, 2.5);
-            c.strokeStyle = '#111111';
-            c.lineWidth = 1.7;
-            c.beginPath();
-            c.moveTo(0, -11);
-            c.quadraticCurveTo(-9, -9, -11, -1);
-            c.stroke();
-            c.fillStyle = '#111111';
-            c.beginPath(); c.arc(-11, 0, 2.1, 0, Math.PI * 2); c.fill();
-          } else if (item.id === 'pink_headphones') {
-            c.translate(0, -2);
-            c.strokeStyle = '#ff6ea8';
-            c.lineWidth = 3.8;
-            c.lineCap = 'round';
-            c.beginPath();
-            c.moveTo(-10, 2);
-            c.quadraticCurveTo(0, -15, 10, 2);
-            c.stroke();
-            c.strokeStyle = '#ffc2dd';
-            c.lineWidth = 1.3;
-            c.beginPath();
-            c.moveTo(-8.5, 0.5);
-            c.quadraticCurveTo(0, -14.5, 8.5, 0.5);
-            c.stroke();
-            c.fillStyle = '#ff4d94';
-            c.strokeStyle = '#a61e5c';
-            c.lineWidth = 1.1;
-            c.beginPath(); c.ellipse(-10, 4, 4.2, 5.8, 0.12, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#ffe3f1';
-            c.beginPath(); c.ellipse(-10, 4, 1.8, 3.1, 0.12, 0, Math.PI * 2); c.fill();
-            c.fillStyle = '#ff4d94';
-            c.beginPath(); c.ellipse(10, 4, 4.2, 5.8, -0.12, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#ffe3f1';
-            c.beginPath(); c.ellipse(10, 4, 1.8, 3.1, -0.12, 0, Math.PI * 2); c.fill();
-          } else if (item.id === 'cem_karaca') {
-            // Market önizlemesi: Krem/bej Cem Karaca fedora şapkası
-            c.fillStyle = '#e8d5bd';
-            c.strokeStyle = '#8c6950';
-            c.lineWidth = 1.1;
-            c.beginPath(); c.ellipse(0, 3.2, 15.8, 3.9, -0.05, 0, Math.PI * 2); c.fill(); c.stroke();
-            c.fillStyle = '#f3e3ce';
-            c.beginPath();
-            c.moveTo(-8.8, 3);
-            c.quadraticCurveTo(-8.0, -8.8, -3.5, -10.6);
-            c.quadraticCurveTo(0, -9.4, 3.5, -10.6);
-            c.quadraticCurveTo(8.0, -8.8, 8.8, 3);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.fillStyle = '#5c3424';
-            c.fillRect(-8.5, -0.6, 17.0, 3.2);
-          } else if (item.id === 'jack_sparrow') {
-            // Market önizlemesi: Yeni fotoğrafa göre koyu eskitme gri-kahve Jack Sparrow korsan şapkası ve kırmızı bandana
-            c.translate(0, 1);
-            c.fillStyle = '#7c1d21';
-            c.strokeStyle = '#3b0a0c';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            safeRoundRect(c, -10.8, 1.4, 21.6, 3.6, 1.4);
-            c.fill();
-            c.stroke();
-            c.strokeStyle = '#241c18';
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.moveTo(-10.2, 3.2);
-            c.quadraticCurveTo(-13.0, 6.2, -12.4, 9.6);
-            c.moveTo(-9.0, 3.6);
-            c.quadraticCurveTo(-11.0, 6.8, -10.6, 10.2);
-            c.stroke();
-            const jsBody = c.createLinearGradient(0, -10, 0, 3);
-            jsBody.addColorStop(0, '#5a5f64');
-            jsBody.addColorStop(0.45, '#343638');
-            jsBody.addColorStop(1, '#18181a');
-            c.fillStyle = jsBody;
-            c.strokeStyle = '#111214';
-            c.lineWidth = 1.0;
-            c.beginPath();
-            c.moveTo(-17.8, -3.6);
-            c.quadraticCurveTo(-9.2, -10.4, -0.4, -11.2);
-            c.quadraticCurveTo(8.8, -9.8, 17.6, -2.2);
-            c.quadraticCurveTo(14.0, 2.4, 6.2, 2.2);
-            c.lineTo(0.2, 3.8);
-            c.lineTo(-6.2, 2.0);
-            c.quadraticCurveTo(-14.2, 1.6, -17.8, -3.6);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            const jsFront = c.createLinearGradient(-4, -8, 6, 3);
-            jsFront.addColorStop(0, 'rgba(130, 134, 138, 0.42)');
-            jsFront.addColorStop(1, 'rgba(20, 20, 22, 0.15)');
-            c.fillStyle = jsFront;
-            c.beginPath();
-            c.moveTo(-6.5, -8.8);
-            c.quadraticCurveTo(1.5, -9.4, 8.8, -4.8);
-            c.lineTo(0.2, 3.4);
-            c.closePath();
-            c.fill();
-            c.strokeStyle = 'rgba(205, 195, 185, 0.32)';
-            c.lineWidth = 0.7;
-            c.beginPath();
-            c.moveTo(-16.2, -3.4);
-            c.quadraticCurveTo(-8.4, -8.8, -0.4, -9.6);
-            c.quadraticCurveTo(8.2, -8.2, 16.0, -2.0);
-            c.stroke();
-          } else if (item.id === 'davy_jones') {
-            // Market önizlemesi: Davy Jones yosunlu ve kabuklu korsan şapkası
-            c.translate(0, 1);
-            const djBody = c.createLinearGradient(0, -13, 0, 4);
-            djBody.addColorStop(0, '#5a524c');
-            djBody.addColorStop(0.5, '#352f2b');
-            djBody.addColorStop(1, '#1a1715');
-            c.fillStyle = djBody;
-            c.strokeStyle = '#12100e';
-            c.lineWidth = 1.05;
-            c.beginPath();
-            c.moveTo(-16.8, -3.8);
-            c.quadraticCurveTo(-11.5, -12.6, -2.5, -11.8);
-            c.quadraticCurveTo(2.5, -13.2, 11.2, -12.4);
-            c.quadraticCurveTo(16.8, -7.5, 16.4, -1.2);
-            c.quadraticCurveTo(12.2, 3.4, 5.2, 2.8);
-            c.lineTo(0, 4.0);
-            c.lineTo(-5.2, 2.8);
-            c.quadraticCurveTo(-12.2, 3.0, -16.8, -3.8);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            c.fillStyle = '#5c6b4d';
-            c.beginPath();
-            c.arc(-7.5, -7.5, 2.0, 0, Math.PI * 2);
-            c.arc(6.8, -8.2, 1.8, 0, Math.PI * 2);
-            c.arc(-10.5, -2.5, 1.5, 0, Math.PI * 2);
-            c.fill();
-            c.fillStyle = '#bfb6a8';
-            c.beginPath();
-            c.arc(-3.2, -5.4, 1.2, 0, Math.PI * 2);
-            c.arc(4.2, -4.2, 1.1, 0, Math.PI * 2);
-            c.arc(9.8, -3.2, 1.2, 0, Math.PI * 2);
-            c.fill();
-          }
-          c.restore();
-          return;
-        }
-
-        // Lensler: Göz rengi önizlemesi
-        if (cat === 'lenses') {
-          c.save();
-          c.translate(w * 0.5, h * 0.52);
-          const col = item.color || '#1f1620';
-          // Dış göz akı
-          c.fillStyle = '#f8f9fa';
-          c.strokeStyle = 'rgba(20, 30, 48, 0.5)';
-          c.lineWidth = 2;
-          c.beginPath();
-          c.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2);
-          c.fill();
-          c.stroke();
-          // İris (lens rengi)
-          c.fillStyle = col;
-          c.beginPath();
-          c.arc(0, 0, 11.5, 0, Math.PI * 2);
-          c.fill();
-          // Göz bebeği
-          c.fillStyle = '#0b090a';
-          c.beginPath();
-          c.arc(0, 0, 5.2, 0, Math.PI * 2);
-          c.fill();
-          // Işık yansıması
-          c.fillStyle = '#ffffff';
-          c.beginPath();
-          c.arc(-3.5, -3.8, 3.0, 0, Math.PI * 2);
-          c.fill();
-          c.beginPath();
-          c.arc(3.8, 3.2, 1.4, 0, Math.PI * 2);
-          c.fill();
-          c.restore();
-          return;
-        }
-
-        // Yüz / Maskeler: İlgili maske takılı fare kafası önizlemesi
-        if (cat === 'faces') {
-          const prevFur = SaveManager.data.sourisFur;
-          const prevHat = SaveManager.data.sourisHat;
-          const prevLens = SaveManager.data.sourisLens;
-          const prevFace = SaveManager.data.sourisFace;
-          const prevScarf = SaveManager.data.sourisScarf;
-          SaveManager.data.sourisFace = item.id;
-          SaveManager.data.sourisHat = 'none';
-          SaveManager.data.sourisScarf = 'none';
-          drawMouseCharacter(c, 'souris', w * 0.44, h * 0.96, 1.18, 0, 0, true);
-          SaveManager.data.sourisFur = prevFur;
-          SaveManager.data.sourisHat = prevHat;
-          SaveManager.data.sourisLens = prevLens;
-          SaveManager.data.sourisFace = prevFace;
-          SaveManager.data.sourisScarf = prevScarf;
-          return;
-        }
-
-        // Atkılar & Papyon: Kendi oyun içi çizimi
-        if (cat === 'scarves') {
-          c.save();
-          c.translate(w * 0.5, h * 0.52);
-          if (item.id === 'red_bowtie') {
-            c.scale(2.3, 2.3);
-            c.fillStyle = '#e03131';
-            c.strokeStyle = '#7a1010';
-            c.lineWidth = 0.9;
-            c.beginPath(); c.moveTo(0, 0); c.lineTo(-8, -5); c.lineTo(-8, 5); c.closePath(); c.fill(); c.stroke();
-            c.beginPath(); c.moveTo(0, 0); c.lineTo(8, -5); c.lineTo(8, 5); c.closePath(); c.fill(); c.stroke();
-            c.fillStyle = '#c92a2a';
-            c.beginPath(); c.arc(0, 0, 2.8, 0, Math.PI * 2); c.fill(); c.stroke();
-          } else {
-            const col = item.color || '#e03131';
-            // Dalgalanan atkı kuyruğu
-            c.strokeStyle = col;
-            c.lineWidth = 11;
-            c.lineCap = 'round';
-            c.beginPath();
-            c.moveTo(-20, -4);
-            c.quadraticCurveTo(-2, -12, 18, -2);
-            c.stroke();
-            c.strokeStyle = '#ffffff';
-            c.lineWidth = 3.5;
-            c.setLineDash([5, 6]);
-            c.stroke();
-            c.setLineDash([]);
-            // Sarkan uç
-            c.strokeStyle = col;
-            c.lineWidth = 9;
-            c.beginPath();
-            c.moveTo(8, -3);
-            c.quadraticCurveTo(16, 8, 10, 17);
-            c.stroke();
-            c.strokeStyle = '#ffffff';
-            c.lineWidth = 3;
-            c.setLineDash([4, 5]);
-            c.stroke();
-            c.setLineDash([]);
-          }
-          c.restore();
-          return;
-        }
-
-        // El eşyaları (Türk Bayrağı / Zülfikar Kılıcı önizlemesi)
-        if (cat === 'hands') {
-          if (item.id === 'tr_flag') {
-            c.save();
-            c.translate(w * 0.5 - 12, h * 0.5 - 14);
-            // Direk
-            c.strokeStyle = '#6c4a2e';
-            c.lineWidth = 3;
-            c.lineCap = 'round';
-            c.beginPath();
-            c.moveTo(0, 34);
-            c.lineTo(0, 0);
-            c.stroke();
-            c.fillStyle = '#ffd43b';
-            c.beginPath();
-            c.arc(0, -1, 2.8, 0, Math.PI * 2);
-            c.fill();
-            // Kırmızı bayrak
-            c.fillStyle = '#e30a17';
-            c.strokeStyle = '#99000d';
-            c.lineWidth = 1;
-            c.fillRect(1.5, 1, 30, 20);
-            c.strokeRect(1.5, 1, 30, 20);
-            // Hilal
-            c.fillStyle = '#ffffff';
-            c.beginPath();
-            c.arc(11.5, 11, 5.2, 0, Math.PI * 2);
-            c.fill();
-            c.fillStyle = '#e30a17';
-            c.beginPath();
-            c.arc(13.2, 11, 4.1, 0, Math.PI * 2);
-            c.fill();
-            // Yıldız
-            c.fillStyle = '#ffffff';
-            c.beginPath();
-            for (let si = 0; si < 5; si++) {
-              const aOuter = -Math.PI / 2 + (si * 2 * Math.PI) / 5;
-              const aInner = aOuter + Math.PI / 5;
-              const ox = 20.5 + Math.cos(aOuter) * 2.8;
-              const oy = 11 + Math.sin(aOuter) * 2.8;
-              const ix = 20.5 + Math.cos(aInner) * 1.15;
-              const iy = 11 + Math.sin(aInner) * 1.15;
-              if (si === 0) c.moveTo(ox, oy);
-              else c.lineTo(ox, oy);
-              c.lineTo(ix, iy);
-            }
-            c.closePath();
-            c.fill();
-            c.restore();
-          } else if (item.id === 'zulfikar') {
-            c.save();
-            c.translate(w * 0.5 + 14, h * 0.5 + 12);
-            c.rotate(-0.45);
-            c.scale(1.05, 1.05);
-            // Kıvrık altın topuzlu ahşap kabza
-            c.fillStyle = '#7c3f1d';
-            c.strokeStyle = '#3b1c0a';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            c.moveTo(0, -2.8);
-            c.lineTo(10, -2.8);
-            c.lineTo(10, 2.8);
-            c.lineTo(0, 2.8);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            // Kabza perçinleri
-            c.fillStyle = '#e2e8f0';
-            c.beginPath();
-            c.arc(3.5, 0, 0.7, 0, Math.PI * 2);
-            c.arc(7.0, 0, 0.7, 0, Math.PI * 2);
-            c.fill();
-            // Kıvrımlı pirinç/altın topuz
-            c.fillStyle = '#d4af37';
-            c.strokeStyle = '#7a5c00';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            c.moveTo(10, -2.8);
-            c.quadraticCurveTo(15.5, -2.2, 16.0, 2.2);
-            c.quadraticCurveTo(15.8, 6.2, 12.2, 6.2);
-            c.quadraticCurveTo(9.8, 6.0, 10.2, 2.8);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            // Altın/pirinç balçak
-            c.fillStyle = '#d4af37';
-            c.strokeStyle = '#7a5c00';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            c.moveTo(0, -9.2);
-            c.lineTo(1.8, -2.2);
-            c.lineTo(4.2, 0);
-            c.lineTo(1.8, 2.2);
-            c.lineTo(0, 9.2);
-            c.lineTo(-1.8, 2.2);
-            c.lineTo(-3.4, 0);
-            c.lineTo(-1.8, -2.2);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            // Kavisli çift uçlu çelik namlu
-            const bladeGrad = c.createLinearGradient(-46, -8, -2, 8);
-            bladeGrad.addColorStop(0, '#f8fafc');
-            bladeGrad.addColorStop(0.5, '#cbd5e1');
-            bladeGrad.addColorStop(1, '#94a3b8');
-            c.fillStyle = bladeGrad;
-            c.strokeStyle = '#334155';
-            c.lineWidth = 0.95;
-            c.beginPath();
-            c.moveTo(-2.2, -3.2);
-            c.quadraticCurveTo(-22, -7.2, -38, -11.8);
-            c.lineTo(-46, -15.2); // üst uç
-            c.quadraticCurveTo(-38, -9.2, -34, -5.8); // orta çentik
-            c.lineTo(-44, -6.5); // alt uç
-            c.quadraticCurveTo(-22, -0.2, -2.2, 3.2);
-            c.closePath();
-            c.fill();
-            c.stroke();
-            // Namlu üzeri ince siyah hat yazısı / kaligrafi
-            c.strokeStyle = 'rgba(20, 20, 24, 0.78)';
-            c.lineWidth = 0.9;
-            c.beginPath();
-            c.moveTo(-7, -0.4);
-            c.quadraticCurveTo(-15, -2.2, -24, -4.4);
-            c.moveTo(-12, -1.6);
-            c.lineTo(-13.5, -3.2);
-            c.moveTo(-19, -3.0);
-            c.lineTo(-20.2, -4.8);
-            c.stroke();
-            // Dairesel mühür
-            c.beginPath();
-            c.arc(-29, -5.8, 2.2, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
-          }
-        }
-      }
-
-      function renderShop() {
-        if (dom.shopCheeseCount) dom.shopCheeseCount.textContent = fmtTR(SaveManager.getSourisCheese());
-        const catButtons = [
-          { id: 'furs', el: dom.shopCatFurs },
-          { id: 'hats', el: dom.shopCatHats },
-          { id: 'lenses', el: dom.shopCatLenses },
-          { id: 'faces', el: dom.shopCatFaces },
-          { id: 'scarves', el: dom.shopCatScarves },
-          { id: 'hands', el: dom.shopCatHands }
-        ];
-        catButtons.forEach(function (c) {
-          if (c.el) c.el.classList.toggle('active', c.id === activeShopCat);
-        });
-        if (!dom.shopGrid) return;
-        dom.shopGrid.innerHTML = '';
-        const list = SHOP_ITEMS[activeShopCat] || [];
-        list.forEach(function (item) {
-          let owned = false;
-          let equipped = false;
-          if (activeShopCat === 'furs') {
-            owned = SaveManager.hasSourisFur(item.id);
-            equipped = SaveManager.getSourisFur() === item.id;
-          } else if (activeShopCat === 'hats') {
-            owned = SaveManager.hasSourisHat(item.id);
-            equipped = SaveManager.getSourisHat() === item.id;
-          } else if (activeShopCat === 'lenses') {
-            owned = SaveManager.hasSourisLens(item.id);
-            equipped = SaveManager.getSourisLens() === item.id;
-          } else if (activeShopCat === 'faces') {
-            owned = SaveManager.hasSourisFace(item.id);
-            equipped = SaveManager.getSourisFace() === item.id;
-          } else if (activeShopCat === 'scarves') {
-            owned = SaveManager.hasSourisScarf(item.id);
-            equipped = SaveManager.getSourisScarf() === item.id;
-          } else if (activeShopCat === 'hands') {
-            owned = SaveManager.hasSourisHand(item.id);
-            equipped = SaveManager.getSourisHand() === item.id;
-          }
-
-          const card = document.createElement('div');
-          const isPreviewing = !owned && shopPreview[activeShopCat] === item.id;
-          card.className = 'shop-item' + (equipped ? ' equipped' : (isPreviewing ? ' previewing' : ''));
-
-          const thumb = document.createElement('div');
-          thumb.className = 'shop-item-thumb';
-          const thumbCanvas = document.createElement('canvas');
-          thumbCanvas.width = 88;
-          thumbCanvas.height = 64;
-          thumbCanvas.style.display = 'block';
-          drawShopItemThumb(thumbCanvas, activeShopCat, item);
-          thumb.appendChild(thumbCanvas);
-
-          const footer = document.createElement('div');
-          footer.className = 'shop-item-footer';
-          const titleEl = document.createElement('div');
-          titleEl.textContent = item.name;
-          const priceEl = document.createElement('div');
-          priceEl.className = 'shop-item-price' + (!owned ? ' buyable' : '');
-          priceEl.textContent = equipped ? '✓ Takılı' : (owned ? 'Sahip' : ('🧀 ' + item.price));
-          footer.appendChild(titleEl);
-          footer.appendChild(priceEl);
-
-          card.appendChild(thumb);
-          card.appendChild(footer);
-          bindSafe(card, 'click', function () {
-            if (owned) {
-              shopPreview[activeShopCat] = null;
-              if (activeShopCat === 'furs') SaveManager.setSourisFur(item.id);
-              else if (activeShopCat === 'hats') SaveManager.setSourisHat(item.id);
-              else if (activeShopCat === 'lenses') SaveManager.setSourisLens(item.id);
-              else if (activeShopCat === 'faces') SaveManager.setSourisFace(item.id);
-              else if (activeShopCat === 'scarves') SaveManager.setSourisScarf(item.id);
-              else if (activeShopCat === 'hands') SaveManager.setSourisHand(item.id);
-              MusicEngine.playCheese();
             } else {
-              // Henüz sahip değilse sadece önizle
-              shopPreview[activeShopCat] = item.id;
-            }
-            renderShop();
-            syncSelectUI();
-          });
-
-          if (!owned) {
-            bindSafe(priceEl, 'click', function (e) {
-              e.stopPropagation();
-              let ok = false;
-              if (activeShopCat === 'furs') ok = SaveManager.buySourisFur(item.id, item.price);
-              else if (activeShopCat === 'hats') ok = SaveManager.buySourisHat(item.id, item.price);
-              else if (activeShopCat === 'lenses') ok = SaveManager.buySourisLens(item.id, item.price);
-              else if (activeShopCat === 'faces') ok = SaveManager.buySourisFace(item.id, item.price);
-              else if (activeShopCat === 'scarves') ok = SaveManager.buySourisScarf(item.id, item.price);
-              else if (activeShopCat === 'hands') ok = SaveManager.buySourisHand(item.id, item.price);
-              if (ok) {
-                shopPreview[activeShopCat] = null;
-                MusicEngine.playUnlock();
-                showToast('🛍️ ' + item.name + ' satın alındı!', '', 1800);
-              } else {
-                MusicEngine.playLock();
-                showToast('⚠️ Yeterli peynirin yok! (' + item.price + ' 🧀 gerekli)', '', 1800);
-              }
-              renderShop();
-              syncSelectUI();
-            });
-          }
-          dom.shopGrid.appendChild(card);
-        });
-        drawShopPreview();
-      }
-
-      function openShopModal() {
-        if (!dom.shopModal) return;
-        shopPreview = { furs: null, hats: null, lenses: null, faces: null, scarves: null, hands: null };
-        dom.shopModal.classList.remove('hidden');
-        renderShop();
-      }
-
-      function syncAbilitiesModal() {
-        if (!dom.modalAthenaAbilitiesPanel) return;
-        dom.modalAthenaAbilitiesPanel.classList.toggle('hidden', activeTitleModalChar !== 'athena');
-      }
-
-      function renderTitleGrid() {
-        if (!dom.titleGrid) return;
-        dom.titleGrid.innerHTML = '';
-        if (activeTitleModalChar === 'athena') {
-          if (dom.titleModalHeading) dom.titleModalHeading.textContent = '👑 Athena Ünvanları';
-          if (dom.titleModalCheeseInfo) dom.titleModalCheeseInfo.classList.remove('hidden');
-          if (dom.titleModalCheeseCount) dom.titleModalCheeseCount.textContent = fmtTR(SaveManager.getAthenaTotalCheese());
-          const maxIdx = state.testMode ? ATHENA_TITLES.length - 1 : SaveManager.getAthenaTitleIndex();
-          const curId = SaveManager.getSelectedAthenaTitleId();
-          ATHENA_TITLES.forEach(function (t, idx) {
-            const unlocked = state.testMode || idx <= maxIdx || SaveManager.getAthenaTotalCheese() >= t.cheese;
-            const active = curId === t.id;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'title-item' + (active ? ' active' : '') + (unlocked ? '' : ' locked');
-            btn.innerHTML =
-              '<span class="title-item-name' + getTitleTierClass(t.tier) + '">&lt;' + t.label + '&gt;</span>' +
-              '<span class="title-item-req">🧀 ' + fmtTR(t.cheese) + ' Peynir</span>' +
-              '<span class="title-item-badge">' + (active ? 'Seçili' : (unlocked ? 'Açık' : 'Kilitli')) + '</span>';
-            bindSafe(btn, 'click', function () {
-              if (!unlocked) {
-                MusicEngine.playLock();
-                showToast('🔒 Bu ünvan için ' + fmtTR(t.cheese) + ' peynir gerekiyor!', '', 1800);
-                return;
-              }
-              SaveManager.setSelectedAthenaTitleId(t.id);
-              MusicEngine.playCheese();
-              renderTitleGrid();
-              syncSelectUI();
-            });
-            dom.titleGrid.appendChild(btn);
-          });
-        } else {
-          if (dom.titleModalHeading) dom.titleModalHeading.textContent = '👑 Black_Maliketh Ünvanları';
-          if (dom.titleModalCheeseInfo) dom.titleModalCheeseInfo.classList.add('hidden');
-          const maxIdx = state.testMode ? MALIKETH_TITLES.length - 1 : SaveManager.getMalikethTitleIndex();
-          const curIdx = SaveManager.getSelectedMalikethTitleIndex();
-          MALIKETH_TITLES.forEach(function (t, idx) {
-            const unlocked = state.testMode || idx <= maxIdx;
-            const active = curIdx === idx;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'title-item' + (active ? ' active' : '') + (unlocked ? '' : ' locked');
-            btn.innerHTML =
-              '<span class="title-item-name' + getTitleTierClass(t.tier) + '">&lt;' + t.label + '&gt;</span>' +
-              '<span class="title-item-req">🏆 ' + fmtTR(t.score) + ' Puan</span>' +
-              '<span class="title-item-badge">' + (active ? 'Seçili' : (unlocked ? 'Açık' : 'Kilitli')) + '</span>';
-            bindSafe(btn, 'click', function () {
-              if (!unlocked) {
-                MusicEngine.playLock();
-                showToast('🔒 Bu ünvan için ' + fmtTR(t.score) + ' puan gerekiyor!', '', 1800);
-                return;
-              }
-              SaveManager.setSelectedMalikethTitleIndex(idx);
-              MusicEngine.playCheese();
-              renderTitleGrid();
-              syncSelectUI();
-            });
-            dom.titleGrid.appendChild(btn);
-          });
-        }
-        syncAbilitiesModal();
-      }
-
-      function openTitleModal(charId) {
-        activeTitleModalChar = charId || 'black_maliketh';
-        if (dom.titleModal) dom.titleModal.classList.remove('hidden');
-        renderTitleGrid();
-      }
-
-      function renderProfileModal(customData) {
-        const isOwn = !customData;
-        const data = isOwn ? SaveManager.data : customData;
-        const username = isOwn ? SaveManager.getSourisName() : (customData.username || 'Oyuncu');
-        const avatar = data.sourisAvatar || '';
-
-        if (dom.profileAvatarControls) dom.profileAvatarControls.classList.toggle('hidden', !isOwn);
-        if (dom.profileAvatarPreview) {
-          if (avatar) {
-            dom.profileAvatarPreview.innerHTML = '';
-            const img = document.createElement('img');
-            img.src = avatar;
-            img.alt = username;
-            dom.profileAvatarPreview.appendChild(img);
-          } else {
-            dom.profileAvatarPreview.textContent = (username || 'M').charAt(0).toUpperCase();
-          }
-        }
-        if (dom.profileMousePreview) {
-          const pctx = dom.profileMousePreview.getContext('2d');
-          if (pctx) {
-            const origFur = SaveManager.data.sourisFur;
-            const origHat = SaveManager.data.sourisHat;
-            const origLens = SaveManager.data.sourisLens;
-            const origFace = SaveManager.data.sourisFace;
-            const origScarf = SaveManager.data.sourisScarf;
-            if (!isOwn) {
-              SaveManager.data.sourisFur = data.sourisFur || 'brown';
-              SaveManager.data.sourisHat = data.sourisHat || 'none';
-              SaveManager.data.sourisLens = data.sourisLens || 'none';
-              SaveManager.data.sourisFace = data.sourisFace || 'none';
-              SaveManager.data.sourisScarf = data.sourisScarf || 'none';
-            }
-            pctx.clearRect(0, 0, dom.profileMousePreview.width, dom.profileMousePreview.height);
-            drawMouseCharacter(pctx, 'souris', dom.profileMousePreview.width * 0.5, dom.profileMousePreview.height * 0.82, 1.08, 0, 0, true);
-            if (!isOwn) {
-              SaveManager.data.sourisFur = origFur;
-              SaveManager.data.sourisHat = origHat;
-              SaveManager.data.sourisLens = origLens;
-              SaveManager.data.sourisFace = origFace;
-              SaveManager.data.sourisScarf = origScarf;
+              if (dom.hudVsLabel) dom.hudVsLabel.textContent = '⚔️ Rakip';
+              if (dom.hudVsScore) dom.hudVsScore.textContent = '0';
             }
           }
         }
@@ -7691,6 +6366,237 @@
         renderProfileModal(customData || null);
         dom.profileModal.classList.remove('hidden');
       };
+
+      /* =====================================================================
+         16. SOURIS MARKET (SHOP)
+         ===================================================================== */
+      const SHOP_ITEMS = {
+        furs: [
+          { id: 'brown', name: 'Kahverengi', price: 0, color: '#8d5b3e' },
+          { id: 'white', name: 'Beyaz', price: 0, color: '#f1f5f9' },
+          { id: 'black', name: 'Siyah', price: 100, color: '#212529' },
+          { id: 'pink', name: 'Pembe', price: 120, color: '#ff6ea8' },
+          { id: 'purple', name: 'Mor', price: 120, color: '#845ef7' },
+          { id: 'blue', name: 'Mavi', price: 120, color: '#228be6' },
+          { id: 'yellow', name: 'Sarı', price: 120, color: '#fcc419' },
+          { id: 'green', name: 'Yeşil', price: 120, color: '#40c057' },
+          { id: 'orange', name: 'Turuncu', price: 120, color: '#fd7e14' }
+        ],
+        hats: [
+          { id: 'none', name: 'Yok', price: 0 },
+          { id: 'santa', name: 'Noel Şapkası', price: 100 },
+          { id: 'fes', name: 'Fes', price: 120 },
+          { id: 'pink_headphones', name: 'Pembe Kulaklık', price: 150 },
+          { id: 'cem_karaca', name: 'Cem Karaca Şapkası', price: 200 },
+          { id: 'jack_sparrow', name: 'Jack Sparrow', price: 250 },
+          { id: 'davy_jones', name: 'Davy Jones', price: 300 }
+        ],
+        lenses: [
+          { id: 'none', name: 'Normal', price: 0, color: '#1f1620' },
+          { id: 'blue', name: 'Mavi', price: 0, color: '#228be6' },
+          { id: 'green', name: 'Yeşil', price: 0, color: '#40c057' },
+          { id: 'red', name: 'Kırmızı', price: 100, color: '#e03131' }
+        ],
+        faces: [
+          { id: 'none', name: 'Yok', price: 0 },
+          { id: 'scream', name: 'Ghostface', price: 150 },
+          { id: 'myers', name: 'Michael Myers', price: 150 },
+          { id: 'saw', name: 'Testere', price: 180 },
+          { id: 'cem_karaca', name: 'Cem Karaca', price: 200 },
+          { id: 'spiderman', name: 'Spiderman', price: 220 },
+          { id: 'davy_jones', name: 'Davy Jones', price: 300 }
+        ],
+        scarves: [
+          { id: 'none', name: 'Yok', price: 0 },
+          { id: 'red_striped', name: 'Kırmızı Atkı', price: 80, color: '#e03131' },
+          { id: 'blue_striped', name: 'Mavi Atkı', price: 80, color: '#228be6' },
+          { id: 'green_striped', name: 'Yeşil Atkı', price: 80, color: '#2f9e44' },
+          { id: 'black_striped', name: 'Siyah Atkı', price: 80, color: '#212529' },
+          { id: 'yellow_striped', name: 'Sarı Atkı', price: 80, color: '#fcc419' },
+          { id: 'pink_striped', name: 'Pembe Atkı', price: 80, color: '#ff6ea8' },
+          { id: 'purple_striped', name: 'Mor Atkı', price: 80, color: '#845ef7' },
+          { id: 'orange_striped', name: 'Turuncu Atkı', price: 80, color: '#fd7e14' },
+          { id: 'red_bowtie', name: 'Kırmızı Papyon', price: 100, color: '#e03131' }
+        ],
+        hands: [
+          { id: 'none', name: 'Yok', price: 0 },
+          { id: 'tr_flag', name: 'Türk Bayrağı', price: 0 },
+          { id: 'zulfikar', name: 'Zülfikar Kılıcı', price: 500 }
+        ]
+      };
+
+      let activeShopCat = 'furs';
+      let shopPreview = { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none', hand: 'none' };
+
+      function openShopModal() {
+        if (!dom.shopModal) return;
+        shopPreview = {
+          fur: SaveManager.getSourisFur(),
+          hat: SaveManager.getSourisHat(),
+          lens: SaveManager.getSourisLens(),
+          face: SaveManager.getSourisFace(),
+          scarf: SaveManager.getSourisScarf(),
+          hand: SaveManager.getSourisHand()
+        };
+        dom.shopModal.classList.remove('hidden');
+        renderShop();
+        drawShopPreview();
+      }
+
+      function drawShopPreview() {
+        if (!dom.shopPreviewCanvas) return;
+        const pctx = dom.shopPreviewCanvas.getContext('2d');
+        if (!pctx) return;
+        pctx.clearRect(0, 0, dom.shopPreviewCanvas.width, dom.shopPreviewCanvas.height);
+        drawMouseCharacter(pctx, 'souris', dom.shopPreviewCanvas.width * 0.5, dom.shopPreviewCanvas.height * 0.84, 1.15, 0, 0, true, shopPreview);
+      }
+
+      function drawShopItemThumb(cat, item) {
+        if (cat === 'furs' || cat === 'lenses') {
+          return '<div class="shop-fur-swatch" style="background:' + (item.color || '#94a3b8') + '"></div>';
+        }
+        const cv = document.createElement('canvas');
+        cv.width = 76;
+        cv.height = 60;
+        const c = cv.getContext('2d');
+        if (c) {
+          const cos = {
+            fur: SaveManager.getSourisFur(),
+            hat: cat === 'hats' ? item.id : 'none',
+            lens: cat === 'lenses' ? item.id : 'none',
+            face: cat === 'faces' ? item.id : 'none',
+            scarf: cat === 'scarves' ? item.id : 'none',
+            hand: cat === 'hands' ? item.id : 'none'
+          };
+          drawMouseCharacter(c, 'souris', 34, 54, 0.88, 0, 0, true, cos);
+        }
+        return cv;
+      }
+
+      function renderShop() {
+        if (dom.shopCheeseCount) dom.shopCheeseCount.textContent = fmtTR(SaveManager.getSourisCheese());
+        if (dom.shopCatFurs) dom.shopCatFurs.classList.toggle('active', activeShopCat === 'furs');
+        if (dom.shopCatHats) dom.shopCatHats.classList.toggle('active', activeShopCat === 'hats');
+        if (dom.shopCatLenses) dom.shopCatLenses.classList.toggle('active', activeShopCat === 'lenses');
+        if (dom.shopCatFaces) dom.shopCatFaces.classList.toggle('active', activeShopCat === 'faces');
+        if (dom.shopCatScarves) dom.shopCatScarves.classList.toggle('active', activeShopCat === 'scarves');
+        if (dom.shopCatHands) dom.shopCatHands.classList.toggle('active', activeShopCat === 'hands');
+        if (!dom.shopGrid) return;
+
+        const list = SHOP_ITEMS[activeShopCat] || [];
+        dom.shopGrid.innerHTML = '';
+
+        const getEquipped = function () {
+          if (activeShopCat === 'furs') return SaveManager.getSourisFur();
+          if (activeShopCat === 'hats') return SaveManager.getSourisHat();
+          if (activeShopCat === 'lenses') return SaveManager.getSourisLens();
+          if (activeShopCat === 'faces') return SaveManager.getSourisFace();
+          if (activeShopCat === 'scarves') return SaveManager.getSourisScarf();
+          return SaveManager.getSourisHand();
+        };
+        const isOwned = function (id) {
+          if (activeShopCat === 'furs') return SaveManager.hasSourisFur(id);
+          if (activeShopCat === 'hats') return SaveManager.hasSourisHat(id);
+          if (activeShopCat === 'lenses') return SaveManager.hasSourisLens(id);
+          if (activeShopCat === 'faces') return SaveManager.hasSourisFace(id);
+          if (activeShopCat === 'scarves') return SaveManager.hasSourisScarf(id);
+          return SaveManager.hasSourisHand(id);
+        };
+        const equipItem = function (id) {
+          if (activeShopCat === 'furs') SaveManager.setSourisFur(id);
+          else if (activeShopCat === 'hats') SaveManager.setSourisHat(id);
+          else if (activeShopCat === 'lenses') SaveManager.setSourisLens(id);
+          else if (activeShopCat === 'faces') SaveManager.setSourisFace(id);
+          else if (activeShopCat === 'scarves') SaveManager.setSourisScarf(id);
+          else SaveManager.setSourisHand(id);
+        };
+        const buyItem = function (id, price) {
+          if (activeShopCat === 'furs') return SaveManager.buySourisFur(id, price);
+          if (activeShopCat === 'hats') return SaveManager.buySourisHat(id, price);
+          if (activeShopCat === 'lenses') return SaveManager.buySourisLens(id, price);
+          if (activeShopCat === 'faces') return SaveManager.buySourisFace(id, price);
+          if (activeShopCat === 'scarves') return SaveManager.buySourisScarf(id, price);
+          return SaveManager.buySourisHand(id, price);
+        };
+
+        const eqId = getEquipped();
+        const prevKey = activeShopCat === 'furs' ? 'fur'
+          : (activeShopCat === 'hats' ? 'hat'
+          : (activeShopCat === 'lenses' ? 'lens'
+          : (activeShopCat === 'faces' ? 'face'
+          : (activeShopCat === 'scarves' ? 'scarf' : 'hand'))));
+
+        list.forEach(function (item) {
+          const owned = isOwned(item.id);
+          const equipped = eqId === item.id;
+          const previewing = shopPreview[prevKey] === item.id && !equipped;
+
+          const card = document.createElement('div');
+          card.className = 'shop-item' + (equipped ? ' equipped' : (previewing ? ' previewing' : ''));
+
+          const thumb = document.createElement('div');
+          thumb.className = 'shop-item-thumb';
+          const thumbContent = drawShopItemThumb(activeShopCat, item);
+          if (typeof thumbContent === 'string') thumb.innerHTML = thumbContent;
+          else thumb.appendChild(thumbContent);
+
+          const footer = document.createElement('div');
+          footer.className = 'shop-item-footer';
+          const nameEl = document.createElement('div');
+          nameEl.textContent = item.name;
+          footer.appendChild(nameEl);
+
+          const priceEl = document.createElement('div');
+          if (equipped) {
+            priceEl.className = 'shop-item-price';
+            priceEl.textContent = '✓ Takılı';
+          } else if (owned) {
+            priceEl.className = 'shop-item-price buyable';
+            priceEl.textContent = 'Tak';
+          } else {
+            priceEl.className = 'shop-item-price buyable';
+            priceEl.textContent = '🧀 ' + fmtTR(item.price);
+          }
+          footer.appendChild(priceEl);
+
+          bindSafe(card, 'click', function () {
+            shopPreview[prevKey] = item.id;
+            if (owned) {
+              equipItem(item.id);
+              syncSelectUI();
+            }
+            renderShop();
+            drawShopPreview();
+          });
+
+          bindSafe(priceEl, 'click', function (e) {
+            e.stopPropagation();
+            if (owned) {
+              equipItem(item.id);
+              shopPreview[prevKey] = item.id;
+              syncSelectUI();
+              renderShop();
+              drawShopPreview();
+              return;
+            }
+            if (buyItem(item.id, item.price)) {
+              shopPreview[prevKey] = item.id;
+              MusicEngine.playUnlock();
+              showToast('✅ ' + item.name + ' satın alındı!', '', 1800);
+              syncSelectUI();
+              renderShop();
+              drawShopPreview();
+            } else {
+              MusicEngine.playLock();
+              showToast('🧀 Yeterli peynirin yok! (' + fmtTR(item.price) + ' 🧀)', '', 2000);
+            }
+          });
+
+          card.appendChild(thumb);
+          card.appendChild(footer);
+          dom.shopGrid.appendChild(card);
+        });
+      }
 
       /* =====================================================================
          17. ANA DÖNGÜ, YENİDEN BOYUTLANDIRMA & KONTROLLER
@@ -8640,7 +7546,7 @@
           origTick(dt);
           if (!vm.active || !vm.roomCode || !vm.lastPayload) return;
           const now = Date.now();
-          if (now - lastRtdbWriteAt < 70) return;
+          if (now - lastRtdbWriteAt < 50) return;
           lastRtdbWriteAt = now;
           set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), vm.lastPayload).catch(() => {});
         };
@@ -8954,7 +7860,7 @@
               setCafeStatus('⚠️ Başlık ve ilk mesaj boş bırakılamaz.');
               return;
             }
-            const now = Date.now();
+            const now = getSyncedNow();
             const author = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const titleInfo = typeof window.getCurrentTitleInfo === 'function' ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
             const rawAvatar = window.SaveManager ? window.SaveManager.getSourisAvatar() : '';
@@ -8962,7 +7868,7 @@
 
             try {
               const newRef = push(ref(rtdb, 'cafe_topics'));
-              const firstMsgKey = 'm_' + now;
+              const firstMsgKey = 'm_0000000000000_' + now;
               await set(newRef, {
                 title: title,
                 author: author,
@@ -9006,7 +7912,7 @@
             updateCafeCooldownButtons();
             if (inpCafeMsg) inpCafeMsg.value = '';
 
-            const now = Date.now();
+            const now = getSyncedNow();
             const author = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
             const titleInfo = typeof window.getCurrentTitleInfo === 'function' ? window.getCurrentTitleInfo('souris') : { display: '<Minik Fare>', tier: 'normal' };
             const rawAvatar = window.SaveManager ? window.SaveManager.getSourisAvatar() : '';
@@ -9064,6 +7970,18 @@
         let currentMusicQueue = [];
         let musicChatMessages = [];
         let lastMusicChatId = '';
+        let serverTimeOffset = 0;
+        let musicElapsedTimer = null;
+
+        try {
+          onValue(ref(rtdb, '.info/serverTimeOffset'), (snap) => {
+            serverTimeOffset = Number(snap.val()) || 0;
+          });
+        } catch (e) {}
+
+        function getSyncedNow() {
+          return Date.now() + serverTimeOffset;
+        }
 
         function isPermDeniedErr(err) {
           if (!err) return false;
@@ -9234,7 +8152,7 @@
             elNowPlaying.textContent = '🎶 ' + trackTitle + ' — (' + (djName || 'Oyuncu') + ' açtı)';
             btnStopSpotify.classList.remove('hidden');
             elSpotifyWrap.classList.remove('hidden');
-            const elapsedBucket = startedAt > 0 ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
+            const elapsedBucket = startedAt > 0 ? Math.max(0, Math.floor((getSyncedNow() - startedAt) / 1000)) : 0;
             const syncKey = baseEmbedUrl + '|' + startedAt + '|' + trackTitle;
             if (lastSpotifyEmbedUrl !== syncKey) {
               lastSpotifyEmbedUrl = syncKey;
@@ -9247,7 +8165,7 @@
               const watchBase = watchMatch ? ('https://www.youtube.com/watch?v=' + watchMatch[1]) : 'https://www.youtube.com';
               const watchUrl = elapsedBucket > 0 ? (watchBase + '&t=' + elapsedBucket + 's') : watchBase;
               if (startedAt > 0 && finalSrc.includes('/embed/')) {
-                const elapsedSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+                const elapsedSec = Math.max(0, Math.floor((getSyncedNow() - startedAt) / 1000));
                 if (elapsedSec > 0) {
                   finalSrc += (finalSrc.includes('?') ? '&' : '?') + 'start=' + elapsedSec;
                 }
@@ -9260,15 +8178,30 @@
                 '<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;">' +
                 '<div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,#22c55e,#15803d);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;box-shadow:0 0 16px rgba(34,197,94,0.55);">🎵</div>' +
                 '<div style="min-width:0;">' +
-                '<div style="font-size:0.68rem;font-weight:900;color:#86efac;letter-spacing:0.06em;text-transform:uppercase;">● Canlı Ses Yayını · ' + mm + ':' + ss + '</div>' +
+                '<div id="musicLiveTimeLabel" style="font-size:0.68rem;font-weight:900;color:#86efac;letter-spacing:0.06em;text-transform:uppercase;">● Canlı Ses Yayını · ' + mm + ':' + ss + '</div>' +
                 '<div style="font-size:0.9rem;font-weight:900;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + safeTitle + '</div>' +
                 '</div>' +
                 '</div>' +
-                '<a href="' + watchUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#f3e8ff;font-size:0.74rem;font-weight:800;text-decoration:none;flex-shrink:0;">YouTube\'da Aç ↗</a>' +
+                '<a id="musicLiveWatchLink" href="' + watchUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#f3e8ff;font-size:0.74rem;font-weight:800;text-decoration:none;flex-shrink:0;">YouTube\'da Aç ↗</a>' +
                 '<iframe src="' + finalSrc + '" width="1" height="1" style="position:absolute;width:1px;height:1px;opacity:0.001;pointer-events:none;border:0;" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" loading="eager"></iframe>' +
                 '</div>';
+              if (musicElapsedTimer) window.clearInterval(musicElapsedTimer);
+              musicElapsedTimer = window.setInterval(() => {
+                if (!currentMusicObj || !startedAt) return;
+                const liveSec = Math.max(0, Math.floor((getSyncedNow() - startedAt) / 1000));
+                const lmm = String(Math.floor(liveSec / 60)).padStart(2, '0');
+                const lss = String(liveSec % 60).padStart(2, '0');
+                const lbl = document.getElementById('musicLiveTimeLabel');
+                if (lbl) lbl.textContent = '● Canlı Ses Yayını · ' + lmm + ':' + lss;
+                const lnk = document.getElementById('musicLiveWatchLink');
+                if (lnk && watchBase) lnk.href = liveSec > 0 ? (watchBase + '&t=' + liveSec + 's') : watchBase;
+              }, 1000);
             }
           } else {
+            if (musicElapsedTimer) {
+              window.clearInterval(musicElapsedTimer);
+              musicElapsedTimer = null;
+            }
             lastSpotifyEmbedUrl = '';
             elNowPlaying.textContent = 'Şu an çalan müzik yok.';
             btnStopSpotify.classList.add('hidden');
@@ -9298,6 +8231,10 @@
             } catch (e) {}
           }
           // Çıkınca lokalde çalan müziği hemen durdur ve oynatıcıyı temizle
+          if (musicElapsedTimer) {
+            window.clearInterval(musicElapsedTimer);
+            musicElapsedTimer = null;
+          }
           lastSpotifyEmbedUrl = '';
           currentMusicObj = null;
           currentMusicQueue = [];
@@ -9437,7 +8374,7 @@
                   embedUrl: embedUrl,
                   title: title,
                   byName: byName,
-                  updatedAt: Date.now()
+                  updatedAt: getSyncedNow()
                 });
               }
               if (inpSpotify) inpSpotify.value = '';
@@ -9458,7 +8395,7 @@
                 embedUrl: nextTrack.embedUrl,
                 title: nextTrack.title,
                 byName: nextTrack.byName,
-                updatedAt: Date.now()
+                updatedAt: getSyncedNow()
               });
               await set(ref(rtdb, MUSIC_ROOM_PATH + '/queue'), restQueue.length > 0 ? restQueue : null);
             } catch (e) {}
