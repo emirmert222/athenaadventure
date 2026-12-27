@@ -8034,7 +8034,15 @@
             if (!data) return;
 
             if (data.players && typeof data.players === 'object') {
-              vm.players = data.players;
+              vm.players = Object.assign({}, data.players);
+              if (!vm.players[vm.playerId]) {
+                vm.players[vm.playerId] = {
+                  id: vm.playerId,
+                  name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+                  role: vm.role,
+                  joinedAt: Date.now()
+                };
+              }
               vm.renderPlayersList();
               vm.updateLobbyState();
             }
