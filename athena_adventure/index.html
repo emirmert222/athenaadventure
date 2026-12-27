@@ -2333,6 +2333,14 @@
             <div style="font-size:0.76rem;font-weight:900;color:#a7f3d0;margin-bottom:4px;">Senin Elin (<span id="unoMyCardCount">0</span> kart)</div>
             <div class="uno-hand" id="unoMyHand"></div>
           </div>
+          <!-- UNO Odası Canlı Chat (max 3 satır, 3sn sonra silinir) -->
+          <div id="unoChatWrap" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;margin:10px 0 4px;">
+            <div id="unoChatMessages" style="width:100%;display:flex;flex-direction:column;gap:3px;align-items:center;min-height:22px;"></div>
+            <form id="unoChatForm" autocomplete="off" style="width:100%;display:flex;gap:6px;">
+              <input type="text" id="unoChatInput" maxlength="60" placeholder="Odada mesaj yaz... (Enter)" style="flex:1;min-width:0;padding:7px 12px;border-radius:999px;border:1.5px solid rgba(52,211,153,0.45);background:rgba(0,0,0,0.38);color:#fff;font-size:0.78rem;font-weight:700;outline:none;" />
+              <button type="submit" id="unoChatSend" style="padding:7px 14px;border-radius:999px;border:1.5px solid rgba(52,211,153,0.6);background:rgba(16,185,129,0.75);color:#fff;font-size:0.76rem;font-weight:900;cursor:pointer;">Gönder</button>
+            </form>
+          </div>
         </div>
 
         <button type="button" class="btn-ghost" id="btnCloseUno" style="margin-top:10px;min-width:140px;justify-content:center;">Odadan Çık</button>
@@ -8801,6 +8809,9 @@
         const elUnoColorPicker = document.getElementById('unoColorPickerWrap');
         const elUnoMyCount = document.getElementById('unoMyCardCount');
         const elUnoMyHand = document.getElementById('unoMyHand');
+        const elUnoChatMessages = document.getElementById('unoChatMessages');
+        const elUnoChatForm = document.getElementById('unoChatForm');
+        const inpUnoChat = document.getElementById('unoChatInput');
 
         const unoRuleIds = {
           noChallenge: document.getElementById('unoRuleNoChallenge'),
@@ -8822,6 +8833,85 @@
         let unsubUno = null;
         let unoState = null;
         let pendingWildCardIndex = -1;
+        let unoChatMessages = [];
+        let lastUnoChatId = '';
+
+        function renderUnoChat() {
+          if (!elUnoChatMessages) return;
+          elUnoChatMessages.innerHTML = '';
+          const list = unoChatMessages.slice(-3);
+          for (let i = 0; i < list.length; i++) {
+            const m = list[i];
+            const el = document.createElement('div');
+            el.className = 'vs-chat-msg';
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'vs-chat-name';
+            nameSpan.style.color = '#6ee7b7';
+            nameSpan.textContent = (m.name || 'Oyuncu') + ':';
+            const textSpan = document.createElement('span');
+            textSpan.textContent = m.text || '';
+            el.appendChild(nameSpan);
+            el.appendChild(textSpan);
+            elUnoChatMessages.appendChild(el);
+          }
+        }
+
+        function pushUnoChatMessage(name, text, id) {
+          const cleanText = String(text || '').trim().slice(0, 60);
+          if (!cleanText) return;
+          const msgId = id || (Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+          if (unoChatMessages.some((m) => m.id === msgId)) return;
+          unoChatMessages.push({
+            id: msgId,
+            name: String(name || 'Oyuncu').trim().slice(0, 16),
+            text: cleanText
+          });
+          if (unoChatMessages.length > 3) {
+            unoChatMessages = unoChatMessages.slice(-3);
+          }
+          renderUnoChat();
+          window.setTimeout(() => {
+            unoChatMessages = unoChatMessages.filter((m) => m.id !== msgId);
+            renderUnoChat();
+          }, 3000);
+        }
+
+        function playUnoSfx(type) {
+          if (window.SaveManager && window.SaveManager.data && window.SaveManager.data.muted) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (!window._unoAudioCtx) window._unoAudioCtx = new AC();
+            const actx = window._unoAudioCtx;
+            if (actx.state === 'suspended') actx.resume().catch(() => {});
+            const now = actx.currentTime;
+            const tone = (f1, f2, dur, wave, vol, delay) => {
+              const osc = actx.createOscillator();
+              const g = actx.createGain();
+              osc.type = wave || 'triangle';
+              osc.frequency.setValueAtTime(f1, now + (delay || 0));
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + (delay || 0) + dur);
+              g.gain.setValueAtTime(0.0001, now + (delay || 0));
+              g.gain.linearRampToValueAtTime(vol || 0.14, now + (delay || 0) + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + (delay || 0) + dur);
+              osc.connect(g);
+              g.connect(actx.destination);
+              osc.start(now + (delay || 0));
+              osc.stop(now + (delay || 0) + dur + 0.03);
+            };
+            if (type === 'play') { tone(420, 680, 0.09, 'triangle', 0.14, 0); tone(680, 820, 0.07, 'sine', 0.09, 0.04); }
+            else if (type === 'draw') { tone(310, 190, 0.11, 'sine', 0.13, 0); }
+            else if (type === 'special') { tone(520, 980, 0.14, 'triangle', 0.15, 0); tone(780, 1180, 0.16, 'sine', 0.11, 0.06); }
+            else if (type === 'wild') { tone(440, 880, 0.12, 'triangle', 0.14, 0); tone(554, 1108, 0.12, 'triangle', 0.12, 0.07); tone(659, 1318, 0.16, 'sine', 0.12, 0.14); }
+            else if (type === 'color') { tone(620, 930, 0.09, 'sine', 0.12, 0); }
+            else if (type === 'tick') { tone(880, 720, 0.055, 'sine', 0.09, 0); }
+            else if (type === 'timeout') { tone(240, 110, 0.24, 'sawtooth', 0.14, 0); }
+            else if (type === 'uno') { tone(587, 880, 0.12, 'triangle', 0.16, 0); tone(880, 1174, 0.2, 'triangle', 0.16, 0.09); }
+            else if (type === 'challenge') { tone(360, 220, 0.14, 'square', 0.1, 0); tone(220, 150, 0.18, 'sawtooth', 0.11, 0.1); }
+            else if (type === 'start') { tone(392, 523, 0.12, 'triangle', 0.14, 0); tone(523, 659, 0.12, 'triangle', 0.14, 0.09); tone(659, 784, 0.18, 'triangle', 0.15, 0.18); }
+            else if (type === 'win') { tone(523, 659, 0.14, 'triangle', 0.16, 0); tone(659, 784, 0.14, 'triangle', 0.16, 0.11); tone(784, 1046, 0.32, 'triangle', 0.18, 0.22); }
+          } catch (e) {}
+        }
 
         function getUnoMyId() {
           return (currentUser && currentUser.uid) ? currentUser.uid : unoPlayerId;
@@ -9015,6 +9105,7 @@
           if (!canPlayUnoCard(card, unoState.topCard, unoState.activeColor, unoState.pendingDraw || 0, myHand.length, rules)) return;
           if ((card.type === 'wild' || card.type === 'wild4') && !chosenColor) {
             pendingWildCardIndex = cardIdx;
+            playUnoSfx('color');
             if (elUnoColorPicker) elUnoColorPicker.classList.remove('hidden');
             return;
           }
@@ -9040,6 +9131,12 @@
           const prevColor = unoState.activeColor;
           const hadMatchForChallenge = myHand.some((c) => c.color === prevColor);
           const didWin = myHand.length === 0;
+
+          if (didWin) playUnoSfx('win');
+          else if (myHand.length === 1) playUnoSfx('uno');
+          else if (card.type === 'wild' || card.type === 'wild4') playUnoSfx('wild');
+          else if (isUnoActionCard(card)) playUnoSfx('special');
+          else playUnoSfx('play');
 
           if (didWin && window.SaveManager) {
             window.SaveManager.data.unoPoints = (Number(window.SaveManager.data.unoPoints) || 0) + 50;
@@ -9072,8 +9169,8 @@
           applyUnoRulesToUI(data.rules, isHost);
           renderUnoSeats(data.seats || {}, data.hands || {}, data.started ? data.turnUid : '');
 
-          if (elUnoRulesBox) elUnoRulesBox.classList.toggle('hidden', !!data.started);
-          if (btnUnoStart) btnUnoStart.classList.toggle('hidden', !isHost || !!data.started);
+          if (elUnoRulesBox) elUnoRulesBox.classList.toggle('hidden', !!data.started && !data.winnerName);
+          if (btnUnoStart) btnUnoStart.classList.toggle('hidden', !isHost || (!!data.started && !data.winnerName));
           if (elUnoGameArea) elUnoGameArea.classList.toggle('hidden', !data.started);
           if (!data.started) return;
 
@@ -9083,48 +9180,47 @@
           const pendingDraw = Number(data.pendingDraw) || 0;
 
           if (elUnoStatusBar) {
-            if (data.winnerName) elUnoStatusBar.textContent = '🏆 Kazanan: ' + data.winnerName + '!';
+            if (data.winnerName) elUnoStatusBar.textContent = '🏆 Kazanan: ' + data.winnerName + '! (Yeni oyun için kurallar ve Başlat menüsü açık)';
             else elUnoStatusBar.textContent = (isMyTurn ? '🟢 SIRA SENDE! ' : '⏳ Sıra rakipte... ') + (data.lastAction || '');
           }
-          if (elUnoColorBadge) elUnoColorBadge.textContent = UNO_COLOR_NAMES[activeColor] || activeColor;
-          if (elUnoPendingDraw) elUnoPendingDraw.textContent = String(pendingDraw);
-          if (elUnoDirBadge) elUnoDirBadge.textContent = (data.dir || 1) === 1 ? '➡️' : '⬅️';
-
           if (elUnoTopWrap) {
             elUnoTopWrap.innerHTML = '';
             if (data.topCard) elUnoTopWrap.appendChild(renderUnoCardEl(data.topCard, true, null));
           }
-
-          const showChallenge = isMyTurn && pendingDraw > 0 && data.topCard && data.topCard.type === 'wild4' && data.lastWild4Meta && !rules.noChallenge;
-          if (elUnoChallengeWrap) elUnoChallengeWrap.classList.toggle('hidden', !showChallenge);
-
-          const myHand = (data.hands && Array.isArray(data.hands[myId])) ? data.hands[myId] : [];
-          if (elUnoMyCount) elUnoMyCount.textContent = String(myHand.length);
+          if (elUnoColorBadge) elUnoColorBadge.textContent = UNO_COLOR_NAMES[activeColor] || activeColor;
+          if (elUnoPendingDraw) elUnoPendingDraw.textContent = String(pendingDraw);
+          if (elUnoDirBadge) elUnoDirBadge.textContent = (data.dir || 1) === 1 ? '➡️' : '⬅️';
+          if (elUnoChallengeWrap) {
+            const canChallenge = isMyTurn && pendingDraw > 0 && !rules.noChallenge && data.lastWild4Meta && data.lastWild4Meta.byUid !== myId;
+            elUnoChallengeWrap.classList.toggle('hidden', !canChallenge);
+          }
           if (elUnoMyHand) {
             elUnoMyHand.innerHTML = '';
-            myHand.forEach((card, idx) => {
-              const ok = isMyTurn && canPlayUnoCard(card, data.topCard, activeColor, pendingDraw, myHand.length, rules);
-              elUnoMyHand.appendChild(renderUnoCardEl(card, ok, () => {
-                if (!ok) return;
-                playUnoCard(idx, null);
-              }));
+            const myHand = (data.hands && Array.isArray(data.hands[myId])) ? data.hands[myId] : [];
+            if (elUnoMyCount) elUnoMyCount.textContent = String(myHand.length);
+            myHand.forEach((c, idx) => {
+              const playable = isMyTurn && canPlayUnoCard(c, data.topCard, activeColor, pendingDraw, myHand.length, rules);
+              elUnoMyHand.appendChild(renderUnoCardEl(c, playable, () => playUnoCard(idx)));
             });
           }
         }
 
         async function enterUnoRoom(code, role) {
-          const clean = String(code || '').replace(/\D/g, '').slice(0, 4);
-          if (clean.length !== 4) {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 UNO sadece giriş yapan kullanıcılar içindir!', '', 2600);
+            return;
+          }
+          const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (cleanCode.length !== 4) {
             if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '⚠️ Lütfen 4 haneli geçerli bir oda kodu girin!';
             return;
           }
-          unoRoomCode = clean;
-          unoRole = role || 'guest';
-          const myId = getUnoMyId();
-          const roomRef = ref(rtdb, 'vs_rooms/uno_' + clean);
+          if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🟡 Odaya bağlanılıyor...';
           try {
-            const snap = await get(ref(rtdb, 'vs_rooms/uno_' + clean + '/seats'));
-            const seats = snap.val() || {};
+            const rPath = 'vs_rooms/uno_' + cleanCode;
+            const seatsSnap = await get(ref(rtdb, rPath + '/seats'));
+            const seats = seatsSnap.val() || {};
+            const myId = getUnoMyId();
             let freeIdx = -1;
             for (let i = 0; i < 4; i++) {
               const s = seats['seat_' + i];
@@ -9135,9 +9231,11 @@
               if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🚫 Bu oda dolu! (Maksimum 4 kişi)';
               return;
             }
+            unoRoomCode = cleanCode;
+            unoRole = role || 'guest';
             unoSeatIdx = freeIdx;
-            const seatRef = ref(rtdb, 'vs_rooms/uno_' + clean + '/seats/seat_' + freeIdx);
-            await set(seatRef, {
+
+            const seatPayload = {
               uid: myId,
               name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
               cosmetics: {
@@ -9145,54 +9243,69 @@
                 hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
                 lens: window.SaveManager ? window.SaveManager.getSourisLens() : 'none',
                 face: window.SaveManager ? window.SaveManager.getSourisFace() : 'none',
-                scarf: window.SaveManager ? window.SaveManager.getSourisScarf() : 'none',
-                hand: window.SaveManager ? window.SaveManager.getSourisHand() : 'none'
+                scarf: window.SaveManager ? window.SaveManager.getSourisScarf() : 'none'
               }
-            });
-            try { onDisconnect(seatRef).remove(); } catch (e) {}
+            };
+            await set(ref(rtdb, rPath + '/seats/seat_' + unoSeatIdx), seatPayload);
+            try { onDisconnect(ref(rtdb, rPath + '/seats/seat_' + unoSeatIdx)).remove(); } catch (e) {}
             if (unoRole === 'host') {
-              await update(roomRef, { rules: getUnoDefaultRules(), started: false, winnerName: null });
+              await update(ref(rtdb, rPath), { rules: getUnoDefaultRules(), started: false, winnerName: null, updatedAt: Date.now() });
             }
+
             if (elUnoLobbyWrap) elUnoLobbyWrap.classList.add('hidden');
             if (elUnoActiveWrap) elUnoActiveWrap.classList.remove('hidden');
             if (elUnoRoomBadge) {
-              elUnoRoomBadge.textContent = 'Kod: ' + clean;
+              elUnoRoomBadge.textContent = 'Kod: ' + cleanCode;
               elUnoRoomBadge.classList.remove('hidden');
             }
-            if (unsubUno) try { unsubUno(); } catch (e) {}
-            unsubUno = onValue(roomRef, (s) => renderUnoGame(s.val() || {}));
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+
+            if (typeof unsubUno === 'function') { try { unsubUno(); } catch (e) {} }
+            unsubUno = onValue(ref(rtdb, rPath), (snap) => {
+              const data = snap.val() || {};
+              if (data.lastChat && data.lastChat.id && data.lastChat.id !== lastUnoChatId) {
+                lastUnoChatId = data.lastChat.id;
+                pushUnoChatMessage(data.lastChat.name, data.lastChat.text, data.lastChat.id);
+              }
+              renderUnoGame(data);
+            });
           } catch (e) {
-            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🔴 Odaya bağlanılamadı.';
+            if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '🔴 Odaya girilemedi.';
           }
         }
 
         async function leaveUnoRoom() {
-          if (unsubUno) { try { unsubUno(); } catch (e) {} unsubUno = null; }
+          if (typeof unsubUno === 'function') { try { unsubUno(); } catch (e) {} unsubUno = null; }
           if (unoRoomCode && unoSeatIdx >= 0) {
-            try { await remove(ref(rtdb, 'vs_rooms/uno_' + unoRoomCode + '/seats/seat_' + unoSeatIdx)); } catch (e) {}
+            await remove(ref(rtdb, 'vs_rooms/uno_' + unoRoomCode + '/seats/seat_' + unoSeatIdx)).catch(() => {});
           }
           unoRoomCode = '';
           unoSeatIdx = -1;
           unoState = null;
           pendingWildCardIndex = -1;
-          if (elUnoColorPicker) elUnoColorPicker.classList.add('hidden');
-          if (elUnoChallengeWrap) elUnoChallengeWrap.classList.add('hidden');
+          unoChatMessages = [];
+          lastUnoChatId = '';
+          renderUnoChat();
           if (elUnoRoomBadge) elUnoRoomBadge.classList.add('hidden');
           if (elUnoActiveWrap) elUnoActiveWrap.classList.add('hidden');
           if (elUnoLobbyWrap) elUnoLobbyWrap.classList.remove('hidden');
           if (elUnoJoinWrap) elUnoJoinWrap.classList.add('hidden');
           if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
           if (elUnoRoomCount) elUnoRoomCount.textContent = '0';
+          if (elUnoGameArea) elUnoGameArea.classList.add('hidden');
+          if (elUnoColorPicker) elUnoColorPicker.classList.add('hidden');
           if (elUnoModal) elUnoModal.classList.add('hidden');
         }
 
-        if (btnUnoModal) btnUnoModal.addEventListener('click', () => {
-          if (!isRealAccount(currentUser)) {
-            if (typeof window.showToast === 'function') window.showToast('🔒 UNO oynamak için lütfen hesabınla giriş yap.', '', 2600);
-            return;
-          }
-          if (elUnoModal) elUnoModal.classList.remove('hidden');
-        });
+        if (btnUnoModal) {
+          btnUnoModal.addEventListener('click', () => {
+            if (!isRealAccount(currentUser)) {
+              if (typeof window.showToast === 'function') window.showToast('🔒 UNO sadece giriş yapan kullanıcılar içindir!', '', 2600);
+              return;
+            }
+            if (elUnoModal) elUnoModal.classList.remove('hidden');
+          });
+        }
         if (btnCloseUno) btnCloseUno.addEventListener('click', () => leaveUnoRoom());
         if (btnUnoCreate) btnUnoCreate.addEventListener('click', () => enterUnoRoom(String(Math.floor(1000 + Math.random() * 9000)), 'host'));
         if (btnUnoShowJoin) btnUnoShowJoin.addEventListener('click', () => {
@@ -9200,9 +9313,11 @@
           if (inpUnoCode && elUnoJoinWrap && !elUnoJoinWrap.classList.contains('hidden')) inpUnoCode.focus();
         });
         if (btnUnoJoin) btnUnoJoin.addEventListener('click', () => enterUnoRoom(inpUnoCode ? inpUnoCode.value : '', 'guest'));
+        if (inpUnoCode) inpUnoCode.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); enterUnoRoom(inpUnoCode.value, 'guest'); }
+        });
 
-        Object.keys(unoRuleIds).forEach((k) => {
-          const el = unoRuleIds[k];
+        Object.values(unoRuleIds).forEach((el) => {
           if (!el) return;
           el.addEventListener('change', () => {
             if (unoRole === 'host' && unoRoomCode) updateUnoRoom({ rules: readUnoRulesFromUI() });
@@ -9214,26 +9329,27 @@
             if (unoRole !== 'host' || !unoState) return;
             const order = getOrderedUnoPlayers(unoState.seats);
             if (order.length < 2) {
-              if (typeof window.showToast === 'function') window.showToast('⚠️ UNO için en az 2 oyuncu gerekli!', '', 2000);
+              if (typeof window.showToast === 'function') window.showToast('⚠️ UNO için en az 2 oyuncu gerekli!', '', 2200);
               return;
             }
             const rules = readUnoRulesFromUI();
             const deck = createUnoDeck(rules);
-            const handCount = rules.handSize === 'mini' ? 4 : (rules.handSize === 'maxi' ? 9 : 7);
+            const handSize = rules.handSize === 'mini' ? 4 : (rules.handSize === 'maxi' ? 9 : 7);
             const hands = {};
-            order.forEach((uid) => { hands[uid] = drawFromUnoDeck(deck, handCount); });
-            let topCard = deck.pop() || { color: 'red', type: 'num', val: 1 };
-            while (topCard.type !== 'num' && deck.length > 0) {
+            order.forEach((uid) => { hands[uid] = drawFromUnoDeck(deck, handSize); });
+            let topCard = deck.pop();
+            while (topCard && (topCard.type === 'wild' || topCard.type === 'wild4') && deck.length > 0) {
               deck.unshift(topCard);
               topCard = deck.pop();
             }
+            playUnoSfx('start');
             await updateUnoRoom({
-              started: true,
               rules: rules,
+              started: true,
               deck: deck,
               hands: hands,
               topCard: topCard,
-              activeColor: topCard.color,
+              activeColor: topCard ? topCard.color : 'red',
               dir: 1,
               pendingDraw: 0,
               turnUid: order[0],
@@ -9243,81 +9359,31 @@
             });
           });
         }
-
-        if (btnUnoDraw) {
-          btnUnoDraw.addEventListener('click', async () => {
-            if (!unoState || !unoState.started || unoState.winnerName) return;
-            const myId = getUnoMyId();
-            if (unoState.turnUid !== myId) return;
-            const rules = Object.assign(getUnoDefaultRules(), unoState.rules || {});
-            const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
-            const hands = Object.assign({}, unoState.hands || {});
-            const myHand = Array.isArray(hands[myId]) ? hands[myId].slice() : [];
-            const pending = Number(unoState.pendingDraw) || 0;
-            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
-            const order = getOrderedUnoPlayers(unoState.seats);
-            const nextUid = order[((order.indexOf(myId) + (unoState.dir || 1)) % order.length + order.length) % order.length];
-
-            if (pending > 0) {
-              myHand.push(...drawFromUnoDeck(deck, pending));
-              hands[myId] = myHand;
-              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, turnUid: nextUid, lastWild4Meta: null, lastAction: myName + ' +' + pending + ' kart çekti.' });
-              return;
-            }
-            if (rules.satisfaction) {
-              let drawnCount = 0;
-              while (deck.length > 0 && drawnCount < 20) {
-                const c = deck.pop();
-                myHand.push(c);
-                drawnCount++;
-                if (canPlayUnoCard(c, unoState.topCard, unoState.activeColor, 0, myHand.length, rules)) break;
-              }
-              hands[myId] = myHand;
-              await updateUnoRoom({ deck: deck, hands: hands, lastAction: myName + ' oynanabilir kart bulana kadar ' + drawnCount + ' kart çekti!' });
-            } else {
-              myHand.push(...drawFromUnoDeck(deck, 1));
-              hands[myId] = myHand;
-              await updateUnoRoom({ deck: deck, hands: hands, turnUid: nextUid, lastAction: myName + ' 1 kart çekti.' });
-            }
-          });
-        }
-
-        if (btnUnoAcceptDraw) {
-          btnUnoAcceptDraw.addEventListener('click', () => { if (btnUnoDraw) btnUnoDraw.click(); });
-        }
-
-        if (btnUnoChallenge) {
-          btnUnoChallenge.addEventListener('click', async () => {
-            if (!unoState || !unoState.lastWild4Meta) return;
-            const myId = getUnoMyId();
-            if (unoState.turnUid !== myId) return;
-            const meta = unoState.lastWild4Meta;
-            const deck = Array.isArray(unoState.deck) ? unoState.deck.slice() : [];
-            const hands = Object.assign({}, unoState.hands || {});
-            const order = getOrderedUnoPlayers(unoState.seats);
-            const nextUid = order[((order.indexOf(myId) + (unoState.dir || 1)) % order.length + order.length) % order.length];
-            const myName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
-
-            if (meta.hadMatch) {
-              const targetHand = Array.isArray(hands[meta.byUid]) ? hands[meta.byUid].slice() : [];
-              targetHand.push(...drawFromUnoDeck(deck, 4));
-              hands[meta.byUid] = targetHand;
-              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, lastWild4Meta: null, lastAction: myName + ' itirazda HAKLI! ' + meta.byName + ' 4 kart çekti.' });
-            } else {
-              const myHand = Array.isArray(hands[myId]) ? hands[myId].slice() : [];
-              myHand.push(...drawFromUnoDeck(deck, 6));
-              hands[myId] = myHand;
-              await updateUnoRoom({ deck: deck, hands: hands, pendingDraw: 0, turnUid: nextUid, lastWild4Meta: null, lastAction: myName + ' itirazda HAKSIZ! 6 kart çekti.' });
-            }
-          });
-        }
-
-        if (elUnoColorPicker) {
-          elUnoColorPicker.querySelectorAll('.uno-color-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const c = btn.getAttribute('data-color');
-              if (pendingWildCardIndex >= 0 && c) playUnoCard(pendingWildCardIndex, c);
-            });
+        if (elUnoChatForm) {
+          elUnoChatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!inpUnoChat || !unoRoomCode) return;
+            const txt = inpUnoChat.value.trim().slice(0, 60);
+            if (!txt) return;
+            const name = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+            const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const pathForDel = 'vs_rooms/uno_' + unoRoomCode;
+            lastUnoChatId = id;
+            pushUnoChatMessage(name, txt, id);
+            inpUnoChat.value = '';
+            try {
+              await update(ref(rtdb, pathForDel), {
+                lastChat: { id: id, name: name, text: txt, updatedAt: Date.now() }
+              });
+              window.setTimeout(() => {
+                get(ref(rtdb, pathForDel + '/lastChat')).then((snap) => {
+                  const cur = snap.val();
+                  if (cur && cur.id === id) {
+                    remove(ref(rtdb, pathForDel + '/lastChat')).catch(() => {});
+                  }
+                }).catch(() => {});
+              }, 3000);
+            } catch (err) {}
           });
         }
       }
