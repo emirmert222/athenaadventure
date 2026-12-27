@@ -8001,11 +8001,17 @@
         // ONLINE VS — FIREBASE REALTIME DATABASE SENKRONİZASYONU
         // ===================================================================
         window.checkVsRoomExists = async function (code) {
+          const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 4);
+          if (cleanCode.length !== 4) return false;
           try {
-            const snap = await get(ref(rtdb, 'vs_rooms/' + code));
-            if (!snap.exists()) return false;
-            const val = snap.val();
-            return !!(val && typeof val === 'object');
+            const token = currentUser ? await currentUser.getIdToken().catch(() => '') : '';
+            const restData = await rtdbRestGet('vs_rooms/' + cleanCode, token);
+            if (restData && typeof restData === 'object') return true;
+          } catch (e) {}
+          try {
+            const snap = await get(ref(rtdb, 'vs_rooms/' + cleanCode));
+            if (snap.exists() && snap.val() && typeof snap.val() === 'object') return true;
+            return false;
           } catch (e) {
             // Ağ veya okuma izni hatasında oyuncuyu gereksiz yere engelleme
             return true;
