@@ -1964,6 +1964,19 @@
     .cinema-tools button { border:1px solid rgba(255,255,255,0.3); border-radius:10px; background:rgba(0,0,0,0.65); color:#fff; padding:6px 10px; font-weight:800; cursor:pointer; }
     .cinema-screen-frame:fullscreen { max-height:none; border:0; border-radius:0; }
 
+    /* Sinema odasına özel kaydırma çubuğu */
+    .cinema-room-panel::-webkit-scrollbar { width: 12px; }
+    .cinema-room-panel::-webkit-scrollbar-track { background: #1a060b; margin: 18px 0; border-radius: 999px; }
+    .cinema-room-panel::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #fb7185, #be123c); border: 2px solid #1a060b; border-radius: 999px; }
+    .cinema-room-panel::-webkit-scrollbar-thumb:hover { background: #f43f5e; }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-track { background: #000; }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb { background: #1c1c20; border-color: #000; }
+    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb:hover { background: #2c2c32; }
+    @supports not selector(::-webkit-scrollbar) {
+      .cinema-room-panel { scrollbar-width: thin; scrollbar-color: #be123c #1a060b; }
+      #cinemaRoomModal.cinema-lights-off .cinema-room-panel { scrollbar-color: #1c1c20 #000; }
+    }
+
     /* UNO OYUNU */
     .uno-panel {
       width: 100%;
@@ -10305,6 +10318,8 @@
           cinemaPlayer = null;
           cinemaPlayTries = 0;
           cinemaLastSeek = 0;
+          if (cinemaMsgOff) cinemaMsgOff();
+          cinemaMsgOff = null;
         }
 
         function attachCinemaPlayer(player) {
@@ -10376,6 +10391,69 @@
             });
           });
         }
+
+        /* MSG-START */
+        let cinemaMsgOff = null;
+        // OK.ru ve Vimeo: oynatıcıyla postMessage üzerinden konuşulur
+        function createMessageSync(kind, videoId) {
+          const ok = kind === 'okru';
+          const v = currentCinemaVideo;
+          const start = Math.floor(computeCinemaCurrentPos(v));
+          const auto = v.isPlaying !== false ? '1' : '0';
+          const ifr = document.createElement('iframe');
+          ifr.allow = 'autoplay; encrypted-media; fullscreen';
+          ifr.src = ok
+            ? String(videoId).split('?')[0] + '?autoplay=' + auto + '&fromTime=' + start
+            : 'https://player.vimeo.com/video/' + encodeURIComponent(videoId) + '?controls=0&keyboard=0&autoplay=' + auto + '#t=' + start + 's';
+          const origin = new URL(ifr.src).origin;
+          let time = start, at = Date.now(), duration = 0, playing = false, started = false, muted = false;
+          const loadedAt = Date.now();
+          const post = (msg) => { if (ifr.contentWindow) ifr.contentWindow.postMessage(ok ? msg : JSON.stringify(msg), origin); };
+          const now = () => time + (playing ? (Date.now() - at) / 1000 : 0);
+          const setPlaying = (on) => { time = now(); at = Date.now(); playing = on; if (on) started = true; };
+          const onMessage = (e) => {
+            if (e.source !== ifr.contentWindow) return;
+            let d = e.data;
+            if (typeof d === 'string') { try { d = JSON.parse(d); } catch (err) { return; } }
+            if (!d || !d.event) return;
+            if (d.event === 'ready' && !ok) ['play', 'pause', 'timeupdate'].forEach((n) => post({ method: 'addEventListener', value: n }));
+            if (d.event === 'started' || d.event === 'resumed' || d.event === 'play') { setPlaying(true); syncCinemaPlayer(); }
+            if (d.event === 'paused' || d.event === 'pause' || d.event === 'ended') setPlaying(false);
+            if (d.event === 'timeupdate') {
+              const info = ok ? d : (d.data || {});
+              const t = Number(ok ? info.time : info.seconds);
+              if (Number.isFinite(t)) { time = t; at = Date.now(); started = true; }
+              duration = Number(info.duration) || duration;
+            }
+          };
+          window.addEventListener('message', onMessage);
+          elCinemaScreenWrap.appendChild(ifr);
+          attachCinemaPlayer({
+            time: now,
+            duration: () => duration,
+            seek: (t) => { time = t; at = Date.now(); post(ok ? { action: 'seek', time: t } : { method: 'setCurrentTime', value: t }); },
+            play: () => post(ok ? { action: 'play' } : { method: 'play' }),
+            pause: () => post(ok ? { action: 'pause' } : { method: 'pause' }),
+            playing: () => playing,
+            busy: () => !started && Date.now() - loadedAt < 8000,
+            muted: () => muted,
+            mute: (m) => { muted = m; post(ok ? { action: m ? 'mute' : 'unmute' } : { method: 'setMuted', value: m }); }
+          });
+          cinemaMsgOff = () => window.removeEventListener('message', onMessage);
+          // Video hiç başlamazsa oynatıcıya kısa süre dokunulabilsin
+          const unlock = document.createElement('button');
+          unlock.type = 'button';
+          unlock.textContent = '▶ Başlamadıysa';
+          unlock.addEventListener('click', () => {
+            const shield = elCinemaScreenWrap.querySelector('.cinema-shield');
+            if (!shield) return;
+            shield.style.display = 'none';
+            window.setTimeout(() => { shield.style.display = ''; }, 5000);
+          });
+          const tools = elCinemaScreenWrap.querySelector('.cinema-tools');
+          if (tools) tools.prepend(unlock);
+        }
+        /* MSG-END */
 
         function renderCinemaChat() {
           if (!elCinemaChatMessages) return;
@@ -10546,7 +10624,8 @@
           if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.remove('hidden');
 
           // Direkt video ve YouTube: herkes aynı saniyede, tıklama kapalı
-          if (provider === 'direct' || provider === 'youtube') {
+          const isOkru = provider === 'iframe' && vid.indexOf('https://ok.ru/videoembed/') === 0;
+          if (provider === 'direct' || provider === 'youtube' || provider === 'vimeo' || isOkru) {
             const key = provider + '|' + vid;
             if (renderedCinemaSyncKey !== key) {
               stopCinemaSync();
@@ -10554,6 +10633,8 @@
               elCinemaScreenWrap.innerHTML = '';
               if (provider === 'youtube') {
                 createYouTubeSync(vid, key);
+              } else if (provider === 'vimeo' || isOkru) {
+                createMessageSync(isOkru ? 'okru' : 'vimeo', vid);
               } else {
                 const el = document.createElement('video');
                 el.src = vid;
@@ -11084,7 +11165,7 @@
           if (elUnoCount) elUnoCount.textContent = String(count);
           unoSeatCount = count;
           if (btnUnoStartGame) {
-            btnUnoStartGame.classList.toggle('hidden', !(isUnoHost && count >= 2));
+            btnUnoStartGame.classList.toggle('hidden', !isUnoHost);
           }
         }
         function stopUnoTurnTimer() {
@@ -11396,11 +11477,14 @@
             isUnoHost = hostUid === currentUser.uid;
 
             if (createAsHost) {
-              await set(ref(rtdb, UNO_ROOM_PATH), {
-                hostUid: currentUser.uid,
-                roomClosed: false,
-                createdAt: Date.now()
-              });
+              const roomData = { hostUid: currentUser.uid, roomClosed: false, createdAt: Date.now() };
+              try {
+                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
+              } catch (writeErr) {
+                if (!isPermDeniedErr(writeErr) || UNO_ROOM_PATH.indexOf('uno_rooms/') !== 0) throw writeErr;
+                UNO_ROOM_PATH = 'vs_rooms/uno_' + cleanCode;
+                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
+              }
             } else if (!roomVal.hostUid) {
               await update(ref(rtdb, UNO_ROOM_PATH), { hostUid: currentUser.uid, roomClosed: false });
             }
@@ -11492,13 +11576,17 @@
         if (btnUnoStartGame) {
           btnUnoStartGame.addEventListener('click', async () => {
             if (!isUnoHost || !activeUnoRoomCode) return;
+            try {
             const seatsSnap = await get(ref(rtdb, UNO_ROOM_PATH + '/seats'));
             const seats = seatsSnap.val() || {};
             const order = [];
             for (let i = 0; i < MAX_UNO_SEATS; i++) {
               if (seats['seat_' + i] && seats['seat_' + i].uid) order.push(seats['seat_' + i].uid);
             }
-            if (order.length < 2) return;
+            if (order.length < 2) {
+              if (typeof window.showToast === 'function') window.showToast('ℹ️ Başlatmak için odada en az 2 oyuncu olmalı.', '', 2600);
+              return;
+            }
 
             const noAction = !!(document.getElementById('unoRuleNoAction') && document.getElementById('unoRuleNoAction').checked);
             const hell = !!(document.getElementById('unoRuleHell') && document.getElementById('unoRuleHell').checked);
@@ -11532,6 +11620,9 @@
               turnStartedAt: Date.now(),
               startedAt: Date.now()
             });
+            } catch (e) {
+              if (typeof window.showToast === 'function') window.showToast('🔴 Oyun başlatılamadı [' + (e.code || e.message) + ']', '', 4000);
+            }
           });
         }
 
