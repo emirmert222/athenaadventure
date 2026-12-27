@@ -1476,6 +1476,141 @@
       color: #9bb8d6;
       font-weight: 700;
     }
+
+    /* MÜZİK ODASI */
+    .music-room-panel {
+      width: 100%;
+      max-width: 720px;
+      background: linear-gradient(165deg, rgba(20, 14, 46, 0.96), rgba(10, 18, 38, 0.98));
+      border: 2px solid rgba(167, 139, 250, 0.55);
+      border-radius: 26px;
+      padding: 18px 20px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
+      color: #f3e8ff;
+      text-align: center;
+    }
+    .music-room-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .music-room-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #e9d5ff;
+      text-shadow: 0 2px 12px rgba(167, 139, 250, 0.5);
+    }
+    .music-room-badge {
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.2);
+      border: 1.5px solid rgba(167, 139, 250, 0.55);
+      color: #ddd6fe;
+    }
+    .music-seats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) {
+      .music-seats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .music-seat {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, rgba(167, 139, 250, 0.14), rgba(0, 0, 0, 0.35));
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-height: 146px;
+      justify-content: flex-end;
+    }
+    .music-seat.occupied {
+      border-color: rgba(167, 139, 250, 0.65);
+      background: radial-gradient(circle at 50% 35%, rgba(167, 139, 250, 0.24), rgba(14, 10, 32, 0.65));
+      box-shadow: 0 0 18px rgba(167, 139, 250, 0.25);
+    }
+    .music-seat.me {
+      border-color: #1db954;
+      box-shadow: 0 0 20px rgba(29, 185, 84, 0.35);
+    }
+    .music-seat-num {
+      position: absolute;
+      top: 7px;
+      left: 9px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: rgba(233, 213, 255, 0.72);
+    }
+    .music-seat-canvas {
+      width: 108px;
+      height: 82px;
+      display: block;
+    }
+    .music-seat-couch {
+      width: 84%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #7c3aed, #4c1d95);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      margin-top: -6px;
+    }
+    .music-seat-name {
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: #fff;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .music-seat-empty-text {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: rgba(203, 213, 225, 0.55);
+      margin-bottom: 18px;
+    }
+    .music-spotify-box {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1.5px solid rgba(29, 185, 84, 0.45);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .music-spotify-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+    }
+    #musicSpotifyInput {
+      flex: 1;
+      min-width: 190px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.42);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      outline: none;
+    }
+    #musicSpotifyEmbedWrap {
+      margin-top: 10px;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+    }
   </style>
 </head>
 <body>
@@ -1578,7 +1713,7 @@
           </svg>
         </div>
         <h1 class="intro-title">Athena Adventure</h1>
-        <p class="intro-subtitle">Sürüm: 2.1 <span class="heart-beat">❤️</span></p>
+        <p class="intro-subtitle">Sürüm: 2.5 <span class="heart-beat">❤️</span></p>
         <div class="intro-actions">
           <button type="button" class="btn-primary" id="btnIntroStart">Başla ✨</button>
           <button type="button" class="btn-about" id="btnAbout">Hakkında</button>
@@ -1618,8 +1753,9 @@
           <div class="select-actions">
             <button type="button" class="btn-ghost hidden" id="btnProfileModal" title="Profilim" style="border-color:#ff85b3;color:#ffe0f0">📊 Profil</button>
             <button type="button" class="btn-ghost hidden" id="btnCafeModal" title="Café Sohbet" style="border-color:#d4a373;color:#faedcd">☕ Café</button>
+            <button type="button" class="btn-ghost hidden" id="btnMusicRoomModal" title="Müzik Odası" style="border-color:#a78bfa;color:#ede9fe">🎵 Müzik Odası</button>
             <button type="button" class="btn-ghost" id="btnAccountModal" title="Hesap / Bulut Kayıt" style="border-color:#ffd43b;color:#fff3bf">👤 Hesap</button>
-            <button type="button" class="btn-ghost" id="btnVsModal" title="Arkadaşınla Online VS" style="border-color:#7dd3fc;color:#e0f2fe">⚔️ Online VS</button>
+            <button type="button" class="btn-ghost" id="btnVsModal" title="Arkadaşınla Rekabetçi" style="border-color:#7dd3fc;color:#e0f2fe">⚔️ Rekabetçi</button>
             <button type="button" class="btn-ghost" id="btnTestMode" title="Test Modunu Aç/Kapat">🧪 Test Modu: Kapalı</button>
             <button type="button" class="btn-ghost" id="btnReplayIntro" title="İntroyu Tekrar İzle">💌</button>
             <button type="button" class="btn-ghost" id="btnMuteSelect" title="Sesi Aç/Kapat">🔊</button>
@@ -1759,10 +1895,10 @@
       </div>
     </div>
 
-    <!-- ONLINE VS MODAL -->
+    <!-- REKABETÇİ MODAL -->
     <div id="vsModal" class="overlay hidden">
       <div class="panel" style="max-width:440px;border-color:rgba(125,211,252,0.55)">
-        <h2 class="select-title" style="margin-bottom:6px">⚔️ Online VS</h2>
+        <h2 class="select-title" style="margin-bottom:6px">⚔️ Rekabetçi</h2>
         <p class="panel-subtitle">Arkadaşınla 4 haneli oda koduyla aynı anda yan yana yarış!</p>
         <div id="vsEntryActions" style="display:flex;flex-direction:column;gap:10px;margin:12px 0">
           <button type="button" class="btn-primary" id="btnVsCreate">🏠 Oda Kur</button>
@@ -1818,7 +1954,7 @@
     <div id="accountModal" class="overlay hidden">
       <div class="panel" style="max-width:420px;border-color:rgba(255,212,59,0.55)">
         <h2 class="select-title" style="margin-bottom:6px">👤 Hesap &amp; Bulut Kayıt</h2>
-        <p class="panel-subtitle">Hesap oluştur veya giriş yap; tüm rekorların, peynirlerin, market eşyaların buluta kaydedilsin ve Online VS'de kullanıcı adın görünsün!</p>
+        <p class="panel-subtitle">Hesap oluştur veya giriş yap; tüm rekorların, peynirlerin, market eşyaların buluta kaydedilsin ve Rekabetçi'de kullanıcı adın görünsün!</p>
         <div id="accountLoggedOutView" style="display:flex;flex-direction:column;gap:9px;margin:12px 0">
           <input type="text" id="accUsernameInput" maxlength="16" placeholder="Kullanıcı adın (kayıt için)" style="width:100%;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.35);color:#fff;font-size:0.9rem;font-weight:800;outline:none" />
           <input type="email" id="accEmailInput" placeholder="E-posta adresin" style="width:100%;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.25);background:rgba(0,0,0,0.35);color:#fff;font-size:0.9rem;font-weight:800;outline:none" />
@@ -1960,6 +2096,30 @@
           <button type="button" class="btn-primary" id="btnReviveContinue">Devam Et 💖</button>
           <button type="button" class="btn-ghost" id="btnReviveDecline">Pes Et</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MÜZİK ODASI MODAL -->
+    <div id="musicRoomModal" class="overlay hidden">
+      <div class="music-room-panel">
+        <div class="music-room-header">
+          <div class="music-room-title">🎵 Müzik Odası</div>
+          <div class="music-room-badge">👥 <span id="musicRoomCount">0</span>/4 Koltuk</div>
+        </div>
+        <div class="music-seats-grid" id="musicSeatsGrid"></div>
+        <div class="music-spotify-box">
+          <div class="music-spotify-controls">
+            <button type="button" class="btn-primary green" id="btnOpenSpotifyInput" style="padding:9px 18px;font-size:0.86rem;">▶️ Müzik Aç (YouTube)</button>
+            <button type="button" class="btn-ghost hidden" id="btnStopSpotifyMusic" style="border-color:#ff6b6b;color:#ffc9c9;padding:8px 14px;font-size:0.8rem;">⏹ Müziği Kapat</button>
+          </div>
+          <div id="musicSpotifyForm" class="hidden" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <input type="text" id="musicSpotifyInput" placeholder="YouTube video veya canlı yayın linki yapıştır..." />
+            <button type="button" class="btn-primary green" id="btnPlaySpotifyLink" style="padding:9px 16px;font-size:0.84rem;">Çal ▶</button>
+          </div>
+          <div id="musicNowPlaying" style="font-size:0.78rem;font-weight:800;color:#bbf7d0;margin-top:8px;">Şu an çalan müzik yok.</div>
+          <div id="musicSpotifyEmbedWrap" class="hidden"></div>
+        </div>
+        <button type="button" class="btn-ghost" id="btnCloseMusicRoom" style="min-width:140px;justify-content:center;">Odadan Çık</button>
       </div>
     </div>
 
@@ -3454,7 +3614,7 @@
           window.CloudAccount.pushNow();
         }
 
-        // Online VS: Ölen oyuncu yaşayanlar varsa odada bekler, son kalan da ölünce herkes odaya döner
+        // Rekabetçi: Ölen oyuncu yaşayanlar varsa odada bekler, son kalan da ölünce herkes odaya döner
         if (isOnlineVs) {
           state.mode = 'vs_ending';
           window.VsManager.sendImmediateState(false);
@@ -3872,7 +4032,7 @@
             spawnSparkBurst(ch.wx, ch.h, 8, '#ffd43b');
             spawnPopup(ch.wx, ch.h + 26, '+250 🧀', '#ffe066');
 
-            // Market peyniri yalnızca aktif bir Online VS odasında oynarken birikir
+            // Market peyniri yalnızca aktif bir Rekabetçi odasında oynarken birikir
             const isOnlineVs = !!(window.VsManager && window.VsManager.active && window.VsManager.roomCode);
             if (isOnlineVs) {
               SaveManager.data.sourisTotalCheese = (SaveManager.data.sourisTotalCheese || 0) + 1;
@@ -4861,18 +5021,6 @@
               ctx.fill();
               ctx.stroke();
             }
-          } else {
-            ctx.save();
-            ctx.translate(ox, oy - o.height * 0.5);
-            ctx.rotate(o.rot || 0);
-            const sbGrad = ctx.createRadialGradient(-5, -6, 4, 0, 0, o.height * 0.55);
-            sbGrad.addColorStop(0, '#ffffff');
-            sbGrad.addColorStop(1, isEclipse ? '#9e7c8d' : '#b8d8f0');
-            ctx.fillStyle = sbGrad;
-            ctx.strokeStyle = isEclipse ? '#ff4d6d' : '#8ecae6';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.arc(0, 0, o.height * 0.5, 0, 6.28); ctx.fill(); ctx.stroke();
-            ctx.restore();
           }
         }
 
@@ -4932,6 +5080,25 @@
             ctx.arc(wx - state.cameraX, wy - 3, 3.2, 0, Math.PI * 2);
             ctx.fill();
           }
+        }
+
+        // Kartopu engelleri kavisin (rampanın) ve kar zemininin önünde çizilir
+        for (let i = 0; i < state.obstacles.length; i++) {
+          const o = state.obstacles[i];
+          if (o.kind !== 'snowball') continue;
+          const ox = o.x - state.cameraX;
+          const oy = groundY(o.x) - state.cameraY;
+          ctx.save();
+          ctx.translate(ox, oy - o.height * 0.5);
+          ctx.rotate(o.rot || 0);
+          const sbGrad = ctx.createRadialGradient(-5, -6, 4, 0, 0, o.height * 0.55);
+          sbGrad.addColorStop(0, '#ffffff');
+          sbGrad.addColorStop(1, isEclipse ? '#9e7c8d' : '#b8d8f0');
+          ctx.fillStyle = sbGrad;
+          ctx.strokeStyle = isEclipse ? '#ff4d6d' : '#8ecae6';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(0, 0, o.height * 0.5, 0, 6.28); ctx.fill(); ctx.stroke();
+          ctx.restore();
         }
 
         for (let i = 0; i < state.cheeses.length; i++) {
@@ -5347,7 +5514,9 @@
           const isLoggedIn = !!(window.CloudAccount && typeof window.CloudAccount.isLoggedIn === 'function' && window.CloudAccount.isLoggedIn());
           dom.btnProfileModal.classList.toggle('hidden', !isLoggedIn);
           if (dom.btnCafeModal) dom.btnCafeModal.classList.toggle('hidden', !isLoggedIn);
+          if (dom.btnMusicRoomModal) dom.btnMusicRoomModal.classList.toggle('hidden', !isLoggedIn);
           if (!isLoggedIn && dom.cafeModal) dom.cafeModal.classList.add('hidden');
+          if (!isLoggedIn && dom.musicRoomModal) dom.musicRoomModal.classList.add('hidden');
         }
 
         if (dom.cardAbilDoubleJump) {
@@ -5446,7 +5615,7 @@
 
         if (dom.btnStartRun) {
           dom.btnStartRun.className = 'btn-primary' + (ch === 'souris' ? ' green' : (ch === 'black_maliketh' ? ' dark' : ''));
-          dom.btnStartRun.textContent = ch === 'souris' ? 'Online VS Odası Aç ⚔️' : (getCharDisplayName(ch) + ' ile Oyna');
+          dom.btnStartRun.textContent = ch === 'souris' ? 'Rekabetçi Odası Aç ⚔️' : (getCharDisplayName(ch) + ' ile Oyna');
         }
         syncAbilitiesModal();
         drawPreviews();
@@ -5520,6 +5689,7 @@
       window.SaveManager = SaveManager;
       window.getCurrentTitleInfo = getCurrentTitleInfo;
       window.getTitleTierClass = getTitleTierClass;
+      window.drawMouseCharacterRef = drawMouseCharacter;
       window.syncGameUI = function () {
         syncSelectUI();
         updateHUD();
@@ -6746,7 +6916,7 @@
           'btnBrake', 'btnFireball', 'fireballText', 'btnSnowflake', 'snowflakeText', 'btnIceTriangle', 'iceTriangleText',
           'btnGhost', 'ghostText', 'controlHint', 'vsChatWrap', 'vsChatMessages', 'vsChatForm', 'vsChatInput', 'vsChatSend',
           'introOverlay', 'btnIntroStart', 'btnAbout', 'aboutModal', 'btnCloseAbout',
-          'selectOverlay', 'btnProfileModal', 'btnCafeModal', 'btnAccountModal', 'btnVsModal', 'btnTestMode',
+          'selectOverlay', 'btnProfileModal', 'btnCafeModal', 'btnMusicRoomModal', 'btnAccountModal', 'btnVsModal', 'btnTestMode',
           'btnReplayIntro', 'btnMuteSelect', 'btnFsSelect',
           'cardSouris', 'previewSouris', 'cardNameSouris', 'titleSouris', 'bestSouris', 'btnSourisShop',
           'cardAthena', 'previewAthena', 'titleAthena', 'athenaUnlockedInfo', 'bestAthena', 'totalCheeseAthena',
@@ -6769,6 +6939,7 @@
           'btnRemoveAvatar', 'profileUsername', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints',
           'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
           'cafeModal',
+          'musicRoomModal',
           'reviveOverlay', 'reviveCountdown', 'reviveProgressFill', 'btnReviveContinue', 'btnReviveDecline',
           'gameOverOverlay', 'goCharName', 'goCharTitle', 'goScore', 'goBest', 'goCheeses', 'goUnlockMsg', 'btnRestart', 'btnGoMenu',
           'toast'
@@ -7923,6 +8094,267 @@
               const code = (err && err.code) ? ' [' + err.code + ']' : '';
               setCafeStatus('🔴 Mesaj gönderilemedi' + code);
             }
+          });
+        }
+
+        // ===================================================================
+        // MÜZİK ODASI — 4 KOLTUK, CANLI FARE & SPOTIFY OYNATICI
+        // ===================================================================
+        const elMusicModal = document.getElementById('musicRoomModal');
+        const btnMusicModal = document.getElementById('btnMusicRoomModal');
+        const btnCloseMusic = document.getElementById('btnCloseMusicRoom');
+        const elMusicCount = document.getElementById('musicRoomCount');
+        const elMusicSeatsGrid = document.getElementById('musicSeatsGrid');
+        const btnOpenSpotify = document.getElementById('btnOpenSpotifyInput');
+        const btnStopSpotify = document.getElementById('btnStopSpotifyMusic');
+        const elSpotifyForm = document.getElementById('musicSpotifyForm');
+        const inpSpotify = document.getElementById('musicSpotifyInput');
+        const btnPlaySpotify = document.getElementById('btnPlaySpotifyLink');
+        const elNowPlaying = document.getElementById('musicNowPlaying');
+        const elSpotifyWrap = document.getElementById('musicSpotifyEmbedWrap');
+
+        let MUSIC_ROOM_PATH = 'music_room';
+        const MAX_MUSIC_SEATS = 4;
+        let mySeatIndex = -1;
+        let unsubMusicRoom = null;
+        let lastSpotifyEmbedUrl = '';
+
+        function isPermDeniedErr(err) {
+          const msg = String((err && (err.code || err.message)) || '').toLowerCase();
+          return msg.includes('permission') || msg.includes('401') || msg.includes('403');
+        }
+
+        function parseYouTubeEmbedUrl(rawUrl) {
+          const str = String(rawUrl || '').trim();
+          if (!str) return '';
+          let vid = '';
+          const m1 = str.match(/(?:youtube\.com\/watch\?[^#]*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/i);
+          if (m1 && m1[1]) {
+            vid = m1[1];
+          } else if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
+            vid = str;
+          }
+          if (!vid) return '';
+          return 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&rel=0';
+        }
+
+        function renderMusicSeats(seatsObj) {
+          if (!elMusicSeatsGrid) return;
+          const seats = (seatsObj && typeof seatsObj === 'object') ? seatsObj : {};
+          let count = 0;
+          elMusicSeatsGrid.innerHTML = '';
+
+          for (let i = 0; i < MAX_MUSIC_SEATS; i++) {
+            const seatData = seats['seat_' + i] || null;
+            if (seatData) count++;
+            const isMe = !!(seatData && currentUser && seatData.uid === currentUser.uid);
+
+            const card = document.createElement('div');
+            card.className = 'music-seat' + (seatData ? ' occupied' : '') + (isMe ? ' me' : '');
+
+            const num = document.createElement('div');
+            num.className = 'music-seat-num';
+            num.textContent = 'Koltuk ' + (i + 1);
+            card.appendChild(num);
+
+            if (seatData) {
+              const cv = document.createElement('canvas');
+              cv.className = 'music-seat-canvas';
+              cv.width = 108;
+              cv.height = 82;
+              const g = cv.getContext('2d');
+              if (g && typeof window.drawMouseCharacterRef === 'function') {
+                const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none' };
+                window.drawMouseCharacterRef(g, 'souris', 54, 68, 0.96, 0, 0, true, cos);
+              }
+              card.appendChild(cv);
+
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              card.appendChild(couch);
+
+              const nameEl = document.createElement('div');
+              nameEl.className = 'music-seat-name';
+              nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
+              card.appendChild(nameEl);
+            } else {
+              const emptyTxt = document.createElement('div');
+              emptyTxt.className = 'music-seat-empty-text';
+              emptyTxt.textContent = 'Boş Koltuk';
+              card.appendChild(emptyTxt);
+
+              const couch = document.createElement('div');
+              couch.className = 'music-seat-couch';
+              couch.style.opacity = '0.45';
+              card.appendChild(couch);
+            }
+            elMusicSeatsGrid.appendChild(card);
+          }
+          if (elMusicCount) elMusicCount.textContent = String(count);
+        }
+
+        function renderSpotifyState(musicObj) {
+          if (!elNowPlaying || !elSpotifyWrap || !btnStopSpotify) return;
+          const baseEmbedUrl = musicObj && musicObj.embedUrl ? String(musicObj.embedUrl) : '';
+          const djName = musicObj && musicObj.byName ? String(musicObj.byName) : '';
+          const startedAt = musicObj && musicObj.updatedAt ? Number(musicObj.updatedAt) : 0;
+          if (baseEmbedUrl) {
+            elNowPlaying.textContent = '🎶 Canlı YouTube (' + (djName || 'Oyuncu') + ' açtı)';
+            btnStopSpotify.classList.remove('hidden');
+            elSpotifyWrap.classList.remove('hidden');
+            const syncKey = baseEmbedUrl + '|' + startedAt;
+            if (lastSpotifyEmbedUrl !== syncKey) {
+              lastSpotifyEmbedUrl = syncKey;
+              let finalSrc = baseEmbedUrl.replace('www.youtube.com/embed/', 'www.youtube-nocookie.com/embed/').replace('&enablejsapi=1', '').replace('&modestbranding=1', '');
+              const watchMatch = finalSrc.match(/embed\/([a-zA-Z0-9_-]{11})/);
+              const watchUrl = watchMatch ? ('https://www.youtube.com/watch?v=' + watchMatch[1]) : 'https://www.youtube.com';
+              if (startedAt > 0 && finalSrc.includes('/embed/')) {
+                const elapsedSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+                if (elapsedSec > 1) {
+                  finalSrc += (finalSrc.includes('?') ? '&' : '?') + 'start=' + elapsedSec;
+                }
+              }
+              elSpotifyWrap.innerHTML =
+                '<iframe style="border-radius:12px;border:0;" src="' + finalSrc +
+                '" width="100%" height="200" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen loading="lazy"></iframe>' +
+                '<div style="margin-top:8px;text-align:center;">' +
+                '<a href="' + watchUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(255,0,0,0.22);border:1.5px solid rgba(255,100,100,0.55);color:#ffd6d6;font-size:0.78rem;font-weight:900;text-decoration:none;">▶️ YouTube\'da Aç ↗</a>' +
+                '</div>';
+            }
+          } else {
+            lastSpotifyEmbedUrl = '';
+            elNowPlaying.textContent = 'Şu an çalan müzik yok.';
+            btnStopSpotify.classList.add('hidden');
+            elSpotifyWrap.classList.add('hidden');
+            elSpotifyWrap.innerHTML = '';
+          }
+        }
+
+        async function leaveMusicRoom() {
+          if (typeof unsubMusicRoom === 'function') {
+            try { unsubMusicRoom(); } catch (e) {}
+            unsubMusicRoom = null;
+          }
+          if (mySeatIndex >= 0) {
+            const seatIdx = mySeatIndex;
+            mySeatIndex = -1;
+            try { await remove(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + seatIdx)); } catch (e) {}
+          }
+          if (elMusicModal) elMusicModal.classList.add('hidden');
+          if (elSpotifyForm) elSpotifyForm.classList.add('hidden');
+        }
+
+        async function enterMusicRoom() {
+          if (!isRealAccount(currentUser)) {
+            if (typeof window.showToast === 'function') window.showToast('🔒 Müzik Odasına girmek için lütfen hesabınla giriş yap.', '', 2600);
+            return;
+          }
+          if (elMusicModal) elMusicModal.classList.remove('hidden');
+          if (elNowPlaying) elNowPlaying.textContent = '🟡 Müzik Odasına bağlanılıyor...';
+          renderMusicSeats({});
+          try {
+            let seatsSnap = null;
+            try {
+              seatsSnap = await get(ref(rtdb, MUSIC_ROOM_PATH + '/seats'));
+            } catch (readErr) {
+              if (isPermDeniedErr(readErr) && MUSIC_ROOM_PATH === 'music_room') {
+                // music_room kuralı kapalıysa açık olan vs_rooms altına geç
+                MUSIC_ROOM_PATH = 'vs_rooms/music_room';
+                seatsSnap = await get(ref(rtdb, MUSIC_ROOM_PATH + '/seats'));
+              } else {
+                throw readErr;
+              }
+            }
+            const seats = seatsSnap.val() || {};
+            let freeIdx = -1;
+            for (let i = 0; i < MAX_MUSIC_SEATS; i++) {
+              const s = seats['seat_' + i];
+              if (s && s.uid === currentUser.uid) { freeIdx = i; break; }
+              if (!s && freeIdx === -1) freeIdx = i;
+            }
+            if (freeIdx === -1) {
+              if (elMusicModal) elMusicModal.classList.add('hidden');
+              if (typeof window.showToast === 'function') window.showToast('🚫 Oda dolu! (Maksimum 4 kişi)', '', 2600);
+              return;
+            }
+            mySeatIndex = freeIdx;
+            const mySeatRef = ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex);
+            const seatPayload = {
+              uid: currentUser.uid,
+              name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              cosmetics: {
+                fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
+                hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
+                lens: window.SaveManager ? window.SaveManager.getSourisLens() : 'none',
+                face: window.SaveManager ? window.SaveManager.getSourisFace() : 'none',
+                scarf: window.SaveManager ? window.SaveManager.getSourisScarf() : 'none'
+              },
+              joinedAt: Date.now()
+            };
+            try {
+              await set(mySeatRef, seatPayload);
+            } catch (writeErr) {
+              if (isPermDeniedErr(writeErr) && MUSIC_ROOM_PATH === 'music_room') {
+                MUSIC_ROOM_PATH = 'vs_rooms/music_room';
+                await set(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex), seatPayload);
+              } else {
+                throw writeErr;
+              }
+            }
+            try { onDisconnect(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex)).remove(); } catch (e) {}
+
+            unsubMusicRoom = onValue(
+              ref(rtdb, MUSIC_ROOM_PATH),
+              (snap) => {
+                const data = snap.val() || {};
+                renderMusicSeats(data.seats || {});
+                renderSpotifyState(data.music || null);
+              },
+              (err) => {
+                const code = (err && err.code) ? ' [' + err.code + ']' : '';
+                if (elNowPlaying) elNowPlaying.textContent = '🔴 Bağlantı hatası' + code;
+              }
+            );
+          } catch (e) {
+            const code = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
+            if (elNowPlaying) elNowPlaying.textContent = '🔴 Odaya girilemedi' + code;
+            if (typeof window.showToast === 'function') window.showToast('🔴 Müzik Odası bağlantı hatası' + code, '', 2800);
+          }
+        }
+
+        if (btnMusicModal) btnMusicModal.addEventListener('click', () => enterMusicRoom());
+        if (btnCloseMusic) btnCloseMusic.addEventListener('click', () => leaveMusicRoom());
+        if (btnOpenSpotify) {
+          btnOpenSpotify.addEventListener('click', () => {
+            if (elSpotifyForm) elSpotifyForm.classList.toggle('hidden');
+            if (inpSpotify && elSpotifyForm && !elSpotifyForm.classList.contains('hidden')) inpSpotify.focus();
+          });
+        }
+        if (btnPlaySpotify) {
+          btnPlaySpotify.addEventListener('click', async () => {
+            const embedUrl = parseYouTubeEmbedUrl(inpSpotify ? inpSpotify.value : '');
+            if (!embedUrl) {
+              if (elNowPlaying) elNowPlaying.textContent = '⚠️ Geçerli bir YouTube linki yapıştır!';
+              return;
+            }
+            const byName = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+            try {
+              await set(ref(rtdb, MUSIC_ROOM_PATH + '/music'), {
+                embedUrl: embedUrl,
+                byName: byName,
+                updatedAt: Date.now()
+              });
+              if (inpSpotify) inpSpotify.value = '';
+              if (elSpotifyForm) elSpotifyForm.classList.add('hidden');
+            } catch (e) {
+              const code = (e && (e.code || e.message)) ? ' [' + (e.code || e.message) + ']' : '';
+              if (elNowPlaying) elNowPlaying.textContent = '🔴 Müzik başlatılamadı' + code;
+            }
+          });
+        }
+        if (btnStopSpotify) {
+          btnStopSpotify.addEventListener('click', async () => {
+            await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music')).catch(() => {});
           });
         }
       }
