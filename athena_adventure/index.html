@@ -10310,7 +10310,7 @@
           if (provider === 'direct') {
             const videoEl = document.getElementById('cinemaDirectVideo');
             if (videoEl) {
-              const target = computeCinemaCurrentPos(currentCinemaVideo) + 0.35;
+              const target = computeCinemaCurrentPos(currentCinemaVideo);
               cinemaSyncingDirect = true;
               try {
                 if (Number.isFinite(target)) videoEl.currentTime = target;
@@ -10326,7 +10326,7 @@
             }
           }
           renderedCinemaSyncKey = '';
-          renderCinemaVideoState(currentCinemaVideo, 1.4);
+          renderCinemaVideoState(currentCinemaVideo);
         }
 
         function renderCinemaChat() {
@@ -10425,7 +10425,7 @@
           if (elCinemaCount) elCinemaCount.textContent = String(count);
         }
 
-        function renderCinemaVideoState(videoObj, seekLeadSec) {
+        function renderCinemaVideoState(videoObj) {
           currentCinemaVideo = videoObj && videoObj.videoId ? videoObj : null;
           if (cinemaElapsedTimer) {
             window.clearInterval(cinemaElapsedTimer);
@@ -10457,8 +10457,7 @@
           if (elCinemaModal) elCinemaModal.classList.toggle('cinema-lights-off', isPlaying);
           const title = String(currentCinemaVideo.title || 'Video');
           const byName = String(currentCinemaVideo.byName || 'Oyuncu');
-          const leadSec = Math.max(0, Number(seekLeadSec) || 0);
-          const pos = Math.floor(computeCinemaCurrentPos(currentCinemaVideo) + leadSec);
+          const pos = Math.floor(computeCinemaCurrentPos(currentCinemaVideo));
           const stamp = Number(currentCinemaVideo.updatedAt) || 0;
 
           const updateNowPlayingText = () => {
@@ -10592,7 +10591,7 @@
             return;
           }
 
-          const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp + '|' + (leadSec > 0 ? Date.now() : '0');
+          const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
           if (renderedCinemaSyncKey !== syncKey) {
             renderedCinemaSyncKey = syncKey;
             elCinemaScreenWrap.innerHTML = '';
@@ -10630,9 +10629,9 @@
             ifr.referrerPolicy = 'strict-origin-when-cross-origin';
             ifr.addEventListener('load', () => {
               const loadDelaySec = (Date.now() - loadStartedAt) / 1000;
-              if (loadDelaySec > 3.2 && !ifr._caughtUpOnce && currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
+              if (loadDelaySec > 6 && !ifr._caughtUpOnce && currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
                 ifr._caughtUpOnce = true;
-                const liveNow = Math.floor(computeCinemaCurrentPos(currentCinemaVideo) + 1.4);
+                const liveNow = Math.floor(computeCinemaCurrentPos(currentCinemaVideo));
                 ifr.src = buildCinemaEmbedSrc(provider, vid, liveNow);
               }
             });
