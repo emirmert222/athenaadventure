@@ -8148,6 +8148,13 @@
         let musicChatMessages = [];
         let lastMusicChatId = '';
 
+        function isPermDeniedErr(err) {
+          if (!err) return false;
+          const code = String(err.code || '').toUpperCase();
+          const msg = String(err.message || '').toUpperCase();
+          return code.includes('PERMISSION_DENIED') || msg.includes('PERMISSION_DENIED') || msg.includes('PERMISSION DENIED') || err.status === 401 || err.status === 403;
+        }
+
         function renderMusicChat() {
           if (!elMusicChatMessages) return;
           elMusicChatMessages.innerHTML = '';
