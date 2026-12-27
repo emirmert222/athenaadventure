@@ -10270,6 +10270,7 @@
         let cinemaPlayer = null; // { time, seek, play, pause, playing, busy, duration, mute, muted }
         let cinemaSyncTimer = null;
         let cinemaPlayTries = 0;
+        let cinemaLastSeek = 0;
 
         function syncCinemaPlayer() {
           const v = currentCinemaVideo;
@@ -10280,12 +10281,17 @@
           if (dur > 0 && target >= dur - 0.5) return; // video bitti
           if (v.isPlaying === false) {
             cinemaPlayTries = 0;
+            cinemaLastSeek = 0;
             if (pl.playing()) pl.pause();
             if (Math.abs(pl.time() - target) > 0.5) { pl.seek(target); pl.pause(); }
             return;
           }
           if (pl.busy()) return; // yüklenirken tekrar tekrar sarma
-          if (Math.abs(pl.time() - target) > 1.5) pl.seek(target);
+          // Art arda sarma videoyu sürekli yeniden yükletir: en fazla 8 saniyede bir sar
+          if (Math.abs(pl.time() - target) > 2.5 && Date.now() - cinemaLastSeek > 8000) {
+            cinemaLastSeek = Date.now();
+            pl.seek(target);
+          }
           if (pl.playing()) { cinemaPlayTries = 0; return; }
           // Tarayıcı sesli otomatik oynatmayı engellerse sessiz başlat
           if (++cinemaPlayTries > 2 && !pl.muted()) pl.mute(true);
@@ -10298,6 +10304,7 @@
           cinemaSyncTimer = null;
           cinemaPlayer = null;
           cinemaPlayTries = 0;
+          cinemaLastSeek = 0;
         }
 
         function attachCinemaPlayer(player) {
@@ -10350,6 +10357,7 @@
               height: '100%',
               playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1 },
               events: {
+                onError: (e) => { if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🔴 YouTube bu videoyu oynatamadı (hata ' + e.data + ').'; },
                 onReady: () => {
                   if (renderedCinemaSyncKey !== key) return;
                   attachCinemaPlayer({
