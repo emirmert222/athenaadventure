@@ -6316,6 +6316,46 @@
             }
           }
         }
+      }
+
+      function renderProfileModal(customData) {
+        const isOwn = !customData;
+        const data = customData || SaveManager.data || {};
+        const username = isOwn ? SaveManager.getSourisName() : (data.username || data.sourisName || 'Oyuncu');
+
+        if (dom.profileAvatarControls) {
+          dom.profileAvatarControls.classList.toggle('hidden', !isOwn);
+        }
+        if (dom.profileAvatarPreview) {
+          const av = isOwn ? SaveManager.getSourisAvatar() : (data.sourisAvatar || '');
+          if (av) {
+            dom.profileAvatarPreview.innerHTML = '<img src="' + av + '" alt="Avatar" />';
+          } else {
+            dom.profileAvatarPreview.textContent = String(username || 'M').charAt(0).toUpperCase();
+          }
+        }
+        if (dom.profileMousePreview) {
+          const pctx = dom.profileMousePreview.getContext('2d');
+          if (pctx) {
+            pctx.clearRect(0, 0, dom.profileMousePreview.width, dom.profileMousePreview.height);
+            const cos = isOwn ? {
+              fur: SaveManager.getSourisFur(),
+              hat: SaveManager.getSourisHat(),
+              lens: SaveManager.getSourisLens(),
+              face: SaveManager.getSourisFace(),
+              scarf: SaveManager.getSourisScarf(),
+              hand: SaveManager.getSourisHand()
+            } : {
+              fur: data.sourisFur || 'brown',
+              hat: data.sourisHat || 'none',
+              lens: data.sourisLens || 'none',
+              face: data.sourisFace || 'none',
+              scarf: data.sourisScarf || 'none',
+              hand: data.sourisHand || 'none'
+            };
+            drawMouseCharacter(pctx, 'souris', dom.profileMousePreview.width * 0.5, dom.profileMousePreview.height * 0.84, 1.0, 0, 0, true, cos);
+          }
+        }
 
         if (dom.profileUsername) dom.profileUsername.textContent = username;
         if (dom.profileAccountBadge) {
@@ -7037,6 +7077,21 @@
 
       window.onload = function () {
         SaveManager.load();
+        window.SaveManager = SaveManager;
+        window.syncGameUI = function () {
+          try {
+            syncSelectUI();
+            updateHUD();
+          } catch (e) {}
+        };
+        window.showToast = showToast;
+        window.getCurrentTitleInfo = getCurrentTitleInfo;
+        window.getTitleTierClass = getTitleTierClass;
+        window.drawMouseCharacterRef = drawMouseCharacter;
+        window.selectDefaultSouris = function () {
+          state.selectedChar = 'souris';
+          syncSelectUI();
+        };
         bindDOMAndEvents();
         resizeCanvas();
         initStarsAndSnow();
@@ -7077,7 +7132,7 @@
         measurementId: "G-BYMSX5GBNW"
       };
 
-      if (firebaseConfig && window.VsManager) {
+      if (firebaseConfig) {
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         let legacyDb = null;
@@ -7417,6 +7472,7 @@
         }
 
         function attachRtdbRoom(code) {
+          if (!vm) return;
           cleanupRtdbRoomListener();
           const roomPath = 'vs_rooms/' + code;
           const myPlayerRef = ref(rtdb, roomPath + '/players/' + vm.playerId);
@@ -7481,75 +7537,77 @@
           });
         }
 
-        const origOpenChannel = vm.openChannel.bind(vm);
-        vm.openChannel = function (code) {
-          origOpenChannel(code);
-          attachRtdbRoom(String(code));
-        };
+        if (vm) {
+          const origOpenChannel = vm.openChannel.bind(vm);
+          vm.openChannel = function (code) {
+            origOpenChannel(code);
+            attachRtdbRoom(String(code));
+          };
 
-        const origLeaveRoom = vm.leaveRoom.bind(vm);
-        vm.leaveRoom = function () {
-          const prevCode = vm.roomCode;
-          cleanupRtdbRoomListener();
-          if (prevCode) {
-            remove(ref(rtdb, 'vs_rooms/' + prevCode + '/players/' + vm.playerId)).catch(() => {});
-            remove(ref(rtdb, 'vs_rooms/' + prevCode + '/states/' + vm.playerId)).catch(() => {});
-          }
-          origLeaveRoom();
-        };
+          const origLeaveRoom = vm.leaveRoom.bind(vm);
+          vm.leaveRoom = function () {
+            const prevCode = vm.roomCode;
+            cleanupRtdbRoomListener();
+            if (prevCode) {
+              remove(ref(rtdb, 'vs_rooms/' + prevCode + '/players/' + vm.playerId)).catch(() => {});
+              remove(ref(rtdb, 'vs_rooms/' + prevCode + '/states/' + vm.playerId)).catch(() => {});
+            }
+            origLeaveRoom();
+          };
 
-        vm.onCloudSettingsUpdate = function (settings) {
-          if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
-          update(ref(rtdb, 'vs_rooms/' + vm.roomCode), { settings: settings, updatedAt: Date.now() }).catch(() => {});
-        };
+          vm.onCloudSettingsUpdate = function (settings) {
+            if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
+            update(ref(rtdb, 'vs_rooms/' + vm.roomCode), { settings: settings, updatedAt: Date.now() }).catch(() => {});
+          };
 
-        vm.onCloudMatchStart = function (startId, startAt, seed) {
-          if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
-          update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
-            states: null,
-            roundEnd: null,
-            matchStart: { startId: startId, startAt: startAt, seed: seed }
-          }).catch(() => {});
-        };
-
-        vm.onCloudStateImmediate = function (payload) {
-          if (!vm.active || !vm.roomCode || !payload) return;
-          lastRtdbWriteAt = Date.now();
-          set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), payload).catch(() => {});
-        };
-
-        vm.onCloudRoundEnd = function (roundEndId) {
-          if (!vm.active || !vm.roomCode) return;
-          update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
-            roundEnd: { roundEndId: roundEndId, endedAt: Date.now() }
-          }).catch(() => {});
-        };
-
-        vm.onCloudChatSend = function (msgObj) {
-          if (!vm.active || !vm.roomCode) return;
-          vm.lastCloudChatId = msgObj.id;
-          const roomCodeForDel = vm.roomCode;
-          update(ref(rtdb, 'vs_rooms/' + roomCodeForDel), { lastChat: msgObj }).catch(() => {});
-          // 3 saniye sonra mesaj ekrandan kaybolduğunda sunucudan da sil
-          window.setTimeout(() => {
-            get(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).then((snap) => {
-              const cur = snap.val();
-              if (cur && cur.id === msgObj.id) {
-                remove(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).catch(() => {});
-              }
+          vm.onCloudMatchStart = function (startId, startAt, seed) {
+            if (!vm.active || !vm.roomCode || vm.role !== 'host') return;
+            update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
+              states: null,
+              roundEnd: null,
+              matchStart: { startId: startId, startAt: startAt, seed: seed }
             }).catch(() => {});
-          }, 3000);
-        };
+          };
 
-        const origTick = vm.tick.bind(vm);
-        vm.tick = function (dt) {
-          origTick(dt);
-          if (!vm.active || !vm.roomCode || !vm.lastPayload) return;
-          const now = Date.now();
-          if (now - lastRtdbWriteAt < 50) return;
-          lastRtdbWriteAt = now;
-          set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), vm.lastPayload).catch(() => {});
-        };
+          vm.onCloudStateImmediate = function (payload) {
+            if (!vm.active || !vm.roomCode || !payload) return;
+            lastRtdbWriteAt = Date.now();
+            set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), payload).catch(() => {});
+          };
+
+          vm.onCloudRoundEnd = function (roundEndId) {
+            if (!vm.active || !vm.roomCode) return;
+            update(ref(rtdb, 'vs_rooms/' + vm.roomCode), {
+              roundEnd: { roundEndId: roundEndId, endedAt: Date.now() }
+            }).catch(() => {});
+          };
+
+          vm.onCloudChatSend = function (msgObj) {
+            if (!vm.active || !vm.roomCode) return;
+            vm.lastCloudChatId = msgObj.id;
+            const roomCodeForDel = vm.roomCode;
+            update(ref(rtdb, 'vs_rooms/' + roomCodeForDel), { lastChat: msgObj }).catch(() => {});
+            // 3 saniye sonra mesaj ekrandan kaybolduğunda sunucudan da sil
+            window.setTimeout(() => {
+              get(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).then((snap) => {
+                const cur = snap.val();
+                if (cur && cur.id === msgObj.id) {
+                  remove(ref(rtdb, 'vs_rooms/' + roomCodeForDel + '/lastChat')).catch(() => {});
+                }
+              }).catch(() => {});
+            }, 3000);
+          };
+
+          const origTick = vm.tick.bind(vm);
+          vm.tick = function (dt) {
+            origTick(dt);
+            if (!vm.active || !vm.roomCode || !vm.lastPayload) return;
+            const now = Date.now();
+            if (now - lastRtdbWriteAt < 50) return;
+            lastRtdbWriteAt = now;
+            set(ref(rtdb, 'vs_rooms/' + vm.roomCode + '/states/' + vm.playerId), vm.lastPayload).catch(() => {});
+          };
+        }
 
         // ===================================================================
         // CAFÉ — FIREBASE REALTIME DATABASE CANLI SOHBET
