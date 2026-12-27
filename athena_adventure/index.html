@@ -1959,24 +1959,6 @@
       overflow: hidden;
     }
 
-    .cinema-shield { position:absolute; inset:0; z-index:2; cursor:default; }
-    .cinema-tools { position:absolute; right:8px; bottom:8px; z-index:3; display:flex; gap:6px; }
-    .cinema-tools button { border:1px solid rgba(255,255,255,0.3); border-radius:10px; background:rgba(0,0,0,0.65); color:#fff; padding:6px 10px; font-weight:800; cursor:pointer; }
-    .cinema-screen-frame:fullscreen { max-height:none; border:0; border-radius:0; }
-
-    /* Sinema odasına özel kaydırma çubuğu */
-    .cinema-room-panel::-webkit-scrollbar { width: 12px; }
-    .cinema-room-panel::-webkit-scrollbar-track { background: #1a060b; margin: 18px 0; border-radius: 999px; }
-    .cinema-room-panel::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #fb7185, #be123c); border: 2px solid #1a060b; border-radius: 999px; }
-    .cinema-room-panel::-webkit-scrollbar-thumb:hover { background: #f43f5e; }
-    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-track { background: #000; }
-    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb { background: #1c1c20; border-color: #000; }
-    #cinemaRoomModal.cinema-lights-off .cinema-room-panel::-webkit-scrollbar-thumb:hover { background: #2c2c32; }
-    @supports not selector(::-webkit-scrollbar) {
-      .cinema-room-panel { scrollbar-width: thin; scrollbar-color: #be123c #1a060b; }
-      #cinemaRoomModal.cinema-lights-off .cinema-room-panel { scrollbar-color: #1c1c20 #000; }
-    }
-
     /* UNO OYUNU */
     .uno-panel {
       width: 100%;
@@ -3528,7 +3510,7 @@
           try { sources.push(window.localStorage.getItem(SAVE_KEY)); } catch (e) {}
           sources.push(this.readCookie());
           sources.push(this.readWindowName());
-          
+          sources.push(this.readUrlHash());
           for (let i = 0; i < sources.length; i++) {
             const raw = sources[i];
             if (!raw) continue;
@@ -3542,7 +3524,7 @@
           try { window.localStorage.setItem(SAVE_KEY, raw); } catch (e) {}
           this.writeCookie(raw);
           this.writeWindowName(raw);
-          
+          this.writeUrlHash(raw);
           if (window.CloudAccount && typeof window.CloudAccount.scheduleSync === 'function') {
             window.CloudAccount.scheduleSync();
           }
@@ -7451,7 +7433,7 @@
         if (dom.profileAvatarPreview) {
           const av = isOwn ? SaveManager.getSourisAvatar() : (data.sourisAvatar || '');
           if (av) {
-            const img = document.createElement('img'); img.alt = 'Avatar'; img.src = av; dom.profileAvatarPreview.replaceChildren(img);
+            dom.profileAvatarPreview.innerHTML = '<img src="' + av + '" alt="Avatar" />';
           } else {
             dom.profileAvatarPreview.textContent = String(username || 'M').charAt(0).toUpperCase();
           }
@@ -7478,7 +7460,7 @@
         if (dom.profileAvatarPreview) {
           const av = isOwn ? SaveManager.getSourisAvatar() : (data.sourisAvatar || '');
           if (av) {
-            const img = document.createElement('img'); img.alt = 'Avatar'; img.src = av; dom.profileAvatarPreview.replaceChildren(img);
+            dom.profileAvatarPreview.innerHTML = '<img src="' + av + '" alt="Avatar" />';
           } else {
             dom.profileAvatarPreview.textContent = String(username || 'M').charAt(0).toUpperCase();
           }
@@ -9903,6 +9885,7 @@
           if (elMusicCount) elMusicCount.textContent = '0';
           if (elMusicModal) elMusicModal.classList.add('hidden');
           if (elSpotifyForm) elSpotifyForm.classList.add('hidden');
+          if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('', '');
         }
 
         function openMusicLobby() {
@@ -9992,6 +9975,7 @@
               elMusicCodeBadge.classList.remove('hidden');
             }
             if (elMusicLobbyStatus) elMusicLobbyStatus.textContent = '';
+            if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('music', cleanCode);
 
             unsubMusicRoom = onValue(
               ref(rtdb, MUSIC_ROOM_PATH),
@@ -10279,182 +10263,6 @@
           return Math.max(0, base + elapsed);
         }
 
-        /* SYNC-START */
-        let cinemaPlayer = null; // { time, seek, play, pause, playing, busy, duration, mute, muted }
-        let cinemaSyncTimer = null;
-        let cinemaPlayTries = 0;
-        let cinemaLastSeek = 0;
-
-        function syncCinemaPlayer() {
-          const v = currentCinemaVideo;
-          const pl = cinemaPlayer;
-          if (!v || !pl) return;
-          let target = computeCinemaCurrentPos(v);
-          const dur = pl.duration();
-          if (dur > 0 && target >= dur - 0.5) return; // video bitti
-          if (v.isPlaying === false) {
-            cinemaPlayTries = 0;
-            cinemaLastSeek = 0;
-            if (pl.playing()) pl.pause();
-            if (Math.abs(pl.time() - target) > 0.5) { pl.seek(target); pl.pause(); }
-            return;
-          }
-          if (pl.busy()) return; // yüklenirken tekrar tekrar sarma
-          // Art arda sarma videoyu sürekli yeniden yükletir: en fazla 8 saniyede bir sar
-          if (Math.abs(pl.time() - target) > 2.5 && Date.now() - cinemaLastSeek > 8000) {
-            cinemaLastSeek = Date.now();
-            pl.seek(target);
-          }
-          if (pl.playing()) { cinemaPlayTries = 0; return; }
-          // Tarayıcı sesli otomatik oynatmayı engellerse sessiz başlat
-          if (++cinemaPlayTries > 2 && !pl.muted()) pl.mute(true);
-          pl.play();
-        }
-        /* SYNC-END */
-
-        function stopCinemaSync() {
-          if (cinemaSyncTimer) window.clearInterval(cinemaSyncTimer);
-          cinemaSyncTimer = null;
-          cinemaPlayer = null;
-          cinemaPlayTries = 0;
-          cinemaLastSeek = 0;
-          if (cinemaMsgOff) cinemaMsgOff();
-          cinemaMsgOff = null;
-        }
-
-        function attachCinemaPlayer(player) {
-          cinemaPlayer = player;
-          const tools = document.createElement('div');
-          tools.className = 'cinema-tools';
-          const sound = document.createElement('button');
-          sound.type = 'button';
-          const label = () => { sound.textContent = player.muted() ? '🔇 Sesi Aç' : '🔊 Ses'; };
-          sound.addEventListener('click', () => { player.mute(!player.muted()); window.setTimeout(label, 100); });
-          const full = document.createElement('button');
-          full.type = 'button';
-          full.textContent = '⛶';
-          full.addEventListener('click', () => {
-            if (document.fullscreenElement) document.exitFullscreen();
-            else if (elCinemaScreenWrap.requestFullscreen) elCinemaScreenWrap.requestFullscreen();
-          });
-          tools.append(sound, full);
-          const shield = document.createElement('div');
-          shield.className = 'cinema-shield';
-          elCinemaScreenWrap.append(shield, tools);
-          label();
-          if (cinemaSyncTimer) window.clearInterval(cinemaSyncTimer);
-          cinemaSyncTimer = window.setInterval(() => { syncCinemaPlayer(); label(); }, 1000);
-          syncCinemaPlayer();
-        }
-
-        function loadYouTubeApi() {
-          if (window.YT && window.YT.Player) return Promise.resolve();
-          if (!window._ytApiPromise) {
-            window._ytApiPromise = new Promise((resolve) => {
-              window.onYouTubeIframeAPIReady = resolve;
-              const tag = document.createElement('script');
-              tag.src = 'https://www.youtube.com/iframe_api';
-              tag.onerror = () => { window._ytApiPromise = null; if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🔴 YouTube yüklenemedi.'; };
-              document.head.appendChild(tag);
-            });
-          }
-          return window._ytApiPromise;
-        }
-
-        function createYouTubeSync(videoId, key) {
-          const host = document.createElement('div');
-          elCinemaScreenWrap.appendChild(host);
-          loadYouTubeApi().then(() => {
-            if (renderedCinemaSyncKey !== key || !host.isConnected) return;
-            const yt = new window.YT.Player(host, {
-              videoId: videoId,
-              width: '100%',
-              height: '100%',
-              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1 },
-              events: {
-                onError: (e) => { if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🔴 YouTube bu videoyu oynatamadı (hata ' + e.data + ').'; },
-                onReady: () => {
-                  if (renderedCinemaSyncKey !== key) return;
-                  attachCinemaPlayer({
-                    time: () => yt.getCurrentTime() || 0,
-                    duration: () => yt.getDuration() || 0,
-                    seek: (t) => yt.seekTo(t, true),
-                    play: () => yt.playVideo(),
-                    pause: () => yt.pauseVideo(),
-                    playing: () => yt.getPlayerState() === 1,
-                    busy: () => yt.getPlayerState() === 3,
-                    muted: () => yt.isMuted(),
-                    mute: (m) => (m ? yt.mute() : yt.unMute())
-                  });
-                }
-              }
-            });
-          });
-        }
-
-        /* MSG-START */
-        let cinemaMsgOff = null;
-        // OK.ru ve Vimeo: oynatıcıyla postMessage üzerinden konuşulur
-        function createMessageSync(kind, videoId) {
-          const ok = kind === 'okru';
-          const v = currentCinemaVideo;
-          const start = Math.floor(computeCinemaCurrentPos(v));
-          const auto = v.isPlaying !== false ? '1' : '0';
-          const ifr = document.createElement('iframe');
-          ifr.allow = 'autoplay; encrypted-media; fullscreen';
-          ifr.src = ok
-            ? String(videoId).split('?')[0] + '?autoplay=' + auto + '&fromTime=' + start
-            : 'https://player.vimeo.com/video/' + encodeURIComponent(videoId) + '?controls=0&keyboard=0&autoplay=' + auto + '#t=' + start + 's';
-          const origin = new URL(ifr.src).origin;
-          let time = start, at = Date.now(), duration = 0, playing = false, started = false, muted = false;
-          const loadedAt = Date.now();
-          const post = (msg) => { if (ifr.contentWindow) ifr.contentWindow.postMessage(ok ? msg : JSON.stringify(msg), origin); };
-          const now = () => time + (playing ? (Date.now() - at) / 1000 : 0);
-          const setPlaying = (on) => { time = now(); at = Date.now(); playing = on; if (on) started = true; };
-          const onMessage = (e) => {
-            if (e.source !== ifr.contentWindow) return;
-            let d = e.data;
-            if (typeof d === 'string') { try { d = JSON.parse(d); } catch (err) { return; } }
-            if (!d || !d.event) return;
-            if (d.event === 'ready' && !ok) ['play', 'pause', 'timeupdate'].forEach((n) => post({ method: 'addEventListener', value: n }));
-            if (d.event === 'started' || d.event === 'resumed' || d.event === 'play') { setPlaying(true); syncCinemaPlayer(); }
-            if (d.event === 'paused' || d.event === 'pause' || d.event === 'ended') setPlaying(false);
-            if (d.event === 'timeupdate') {
-              const info = ok ? d : (d.data || {});
-              const t = Number(ok ? info.time : info.seconds);
-              if (Number.isFinite(t)) { time = t; at = Date.now(); started = true; }
-              duration = Number(info.duration) || duration;
-            }
-          };
-          window.addEventListener('message', onMessage);
-          elCinemaScreenWrap.appendChild(ifr);
-          attachCinemaPlayer({
-            time: now,
-            duration: () => duration,
-            seek: (t) => { time = t; at = Date.now(); post(ok ? { action: 'seek', time: t } : { method: 'setCurrentTime', value: t }); },
-            play: () => post(ok ? { action: 'play' } : { method: 'play' }),
-            pause: () => post(ok ? { action: 'pause' } : { method: 'pause' }),
-            playing: () => playing,
-            busy: () => !started && Date.now() - loadedAt < 8000,
-            muted: () => muted,
-            mute: (m) => { muted = m; post(ok ? { action: m ? 'mute' : 'unmute' } : { method: 'setMuted', value: m }); }
-          });
-          cinemaMsgOff = () => window.removeEventListener('message', onMessage);
-          // Video hiç başlamazsa oynatıcıya kısa süre dokunulabilsin
-          const unlock = document.createElement('button');
-          unlock.type = 'button';
-          unlock.textContent = '▶ Başlamadıysa';
-          unlock.addEventListener('click', () => {
-            const shield = elCinemaScreenWrap.querySelector('.cinema-shield');
-            if (!shield) return;
-            shield.style.display = 'none';
-            window.setTimeout(() => { shield.style.display = ''; }, 5000);
-          });
-          const tools = elCinemaScreenWrap.querySelector('.cinema-tools');
-          if (tools) tools.prepend(unlock);
-        }
-        /* MSG-END */
-
         function renderCinemaChat() {
           if (!elCinemaChatMessages) return;
           elCinemaChatMessages.innerHTML = '';
@@ -10575,7 +10383,6 @@
           if (!currentCinemaVideo) {
             if (elCinemaModal) elCinemaModal.classList.remove('cinema-lights-off');
             renderedCinemaSyncKey = '';
-            stopCinemaSync();
             elCinemaNowPlaying.textContent = 'Şu an oynayan video yok.';
             elCinemaScreenWrap.innerHTML =
               '<div class="cinema-screen-empty">' +
@@ -10623,50 +10430,57 @@
           if (btnCinemaOpenExternal) btnCinemaOpenExternal.classList.remove('hidden');
           if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.remove('hidden');
 
-          // Direkt video ve YouTube: herkes aynı saniyede, tıklama kapalı
-          const isOkru = provider === 'iframe' && vid.indexOf('https://ok.ru/videoembed/') === 0;
-          if (provider === 'direct' || provider === 'youtube' || provider === 'vimeo' || isOkru) {
-            const key = provider + '|' + vid;
-            if (renderedCinemaSyncKey !== key) {
-              stopCinemaSync();
-              renderedCinemaSyncKey = key;
+          // Direkt MP4/WebM/OGG videolarında HTML5 <video> ile kesintisiz canlı senkronizasyon
+          if (provider === 'direct') {
+            const directKey = 'direct|' + vid;
+            let videoEl = document.getElementById('cinemaDirectVideo');
+            if (!videoEl || renderedCinemaSyncKey !== directKey) {
+              renderedCinemaSyncKey = directKey;
               elCinemaScreenWrap.innerHTML = '';
-              if (provider === 'youtube') {
-                createYouTubeSync(vid, key);
-              } else if (provider === 'vimeo' || isOkru) {
-                createMessageSync(isOkru ? 'okru' : 'vimeo', vid);
-              } else {
-                const el = document.createElement('video');
-                el.src = vid;
-                el.playsInline = true;
-                el.preload = 'auto';
-                el.disablePictureInPicture = true;
-                elCinemaScreenWrap.appendChild(el);
-                attachCinemaPlayer({
-                  time: () => el.currentTime || 0,
-                  duration: () => el.duration || 0,
-                  seek: (t) => { if (el.readyState >= 1) el.currentTime = t; },
-                  play: () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); },
-                  pause: () => el.pause(),
-                  playing: () => !el.paused,
-                  busy: () => el.seeking || el.readyState < 1,
-                  muted: () => el.muted,
-                  mute: (m) => { el.muted = m; }
-                });
-              }
+              videoEl = document.createElement('video');
+              videoEl.id = 'cinemaDirectVideo';
+              videoEl.src = vid;
+              videoEl.controls = true;
+              videoEl.playsInline = true;
+              videoEl.preload = 'auto';
+              videoEl.addEventListener('loadedmetadata', () => {
+                try {
+                  const target = computeCinemaCurrentPos(currentCinemaVideo);
+                  if (Number.isFinite(target) && target > 0) videoEl.currentTime = target;
+                  if (currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
+                    const p = videoEl.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                  }
+                } catch (e) {}
+              });
+              elCinemaScreenWrap.appendChild(videoEl);
             } else {
-              syncCinemaPlayer();
+              try {
+                const target = computeCinemaCurrentPos(currentCinemaVideo);
+                if (Number.isFinite(target) && Math.abs((videoEl.currentTime || 0) - target) > 1.5) {
+                  videoEl.currentTime = target;
+                }
+                if (isPlaying) {
+                  const p = videoEl.play();
+                  if (p && typeof p.catch === 'function') p.catch(() => {});
+                } else {
+                  videoEl.pause();
+                }
+              } catch (e) {}
             }
             return;
           }
 
-          // Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe (senkron kontrol yok)
+          // YouTube / Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe
           const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
           if (renderedCinemaSyncKey !== syncKey) {
-            stopCinemaSync();
             renderedCinemaSyncKey = syncKey;
             let src = '';
-            if (provider === 'dailymotion') {
+            if (provider === 'youtube') {
+              const startParam = pos > 0 ? ('&start=' + pos) : '';
+              src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(vid) +
+                '?autoplay=' + (isPlaying ? '1' : '0') + '&rel=0&playsinline=1' + startParam;
+            } else if (provider === 'dailymotion') {
               src = 'https://geo.dailymotion.com/player.html?video=' + encodeURIComponent(vid) +
                 '&autoplay=' + (isPlaying ? 'true' : 'false') + (pos > 0 ? ('&startTime=' + pos) : '');
             } else if (provider === 'vimeo') {
@@ -10735,6 +10549,7 @@
             elCinemaModal.classList.remove('cinema-lights-off');
             elCinemaModal.classList.add('hidden');
           }
+          if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('', '');
         }
 
         function openCinemaLobby() {
@@ -10846,6 +10661,7 @@
             if (elCinemaChatWrap) elCinemaChatWrap.classList.remove('hidden');
             if (elCinemaUrlRow) elCinemaUrlRow.classList.add('hidden');
             if (elCinemaLobbyStatus) elCinemaLobbyStatus.textContent = '';
+            if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('cinema', cleanCode);
 
             if (typeof unsubCinemaRoom === 'function') {
               try { unsubCinemaRoom(); } catch (e) {}
@@ -11165,7 +10981,7 @@
           if (elUnoCount) elUnoCount.textContent = String(count);
           unoSeatCount = count;
           if (btnUnoStartGame) {
-            btnUnoStartGame.classList.toggle('hidden', !isUnoHost);
+            btnUnoStartGame.classList.toggle('hidden', !(isUnoHost && count >= 2));
           }
         }
         function stopUnoTurnTimer() {
@@ -11416,6 +11232,7 @@
           if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
           if (elUnoCount) elUnoCount.textContent = '0';
           if (elUnoModal) elUnoModal.classList.add('hidden');
+          if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('', '');
         }
 
         function openUnoLobby() {
@@ -11477,14 +11294,11 @@
             isUnoHost = hostUid === currentUser.uid;
 
             if (createAsHost) {
-              const roomData = { hostUid: currentUser.uid, roomClosed: false, createdAt: Date.now() };
-              try {
-                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
-              } catch (writeErr) {
-                if (!isPermDeniedErr(writeErr) || UNO_ROOM_PATH.indexOf('uno_rooms/') !== 0) throw writeErr;
-                UNO_ROOM_PATH = 'vs_rooms/uno_' + cleanCode;
-                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
-              }
+              await set(ref(rtdb, UNO_ROOM_PATH), {
+                hostUid: currentUser.uid,
+                roomClosed: false,
+                createdAt: Date.now()
+              });
             } else if (!roomVal.hostUid) {
               await update(ref(rtdb, UNO_ROOM_PATH), { hostUid: currentUser.uid, roomClosed: false });
             }
@@ -11516,6 +11330,7 @@
               elUnoCodeBadge.classList.remove('hidden');
             }
             if (elUnoLobbyStatus) elUnoLobbyStatus.textContent = '';
+            if (typeof updateMyRoomPresence === 'function') updateMyRoomPresence('uno', cleanCode);
 
             if (typeof unsubUnoRoom === 'function') {
               try { unsubUnoRoom(); } catch (e) {}
@@ -11576,17 +11391,13 @@
         if (btnUnoStartGame) {
           btnUnoStartGame.addEventListener('click', async () => {
             if (!isUnoHost || !activeUnoRoomCode) return;
-            try {
             const seatsSnap = await get(ref(rtdb, UNO_ROOM_PATH + '/seats'));
             const seats = seatsSnap.val() || {};
             const order = [];
             for (let i = 0; i < MAX_UNO_SEATS; i++) {
               if (seats['seat_' + i] && seats['seat_' + i].uid) order.push(seats['seat_' + i].uid);
             }
-            if (order.length < 2) {
-              if (typeof window.showToast === 'function') window.showToast('ℹ️ Başlatmak için odada en az 2 oyuncu olmalı.', '', 2600);
-              return;
-            }
+            if (order.length < 2) return;
 
             const noAction = !!(document.getElementById('unoRuleNoAction') && document.getElementById('unoRuleNoAction').checked);
             const hell = !!(document.getElementById('unoRuleHell') && document.getElementById('unoRuleHell').checked);
@@ -11620,9 +11431,6 @@
               turnStartedAt: Date.now(),
               startedAt: Date.now()
             });
-            } catch (e) {
-              if (typeof window.showToast === 'function') window.showToast('🔴 Oyun başlatılamadı [' + (e.code || e.message) + ']', '', 4000);
-            }
           });
         }
 
@@ -11830,6 +11638,56 @@
           return !!(p && p.online === true);
         }
 
+        function getFriendRoomInfo(uid) {
+          const p = socialPresence && socialPresence[uid];
+          if (!p || p.online !== true || !p.roomType || !p.roomCode) return null;
+          const type = String(p.roomType);
+          const code = String(p.roomCode).replace(/\D/g, '').slice(0, 4);
+          if (code.length !== 4) return null;
+          const labels = {
+            music: '🎵 Müzik Odası',
+            cinema: '🎬 Sinema Odası',
+            uno: '🃏 UNO'
+          };
+          if (!labels[type]) return null;
+          return { type: type, code: code, label: labels[type] };
+        }
+
+        function updateMyRoomPresence(roomType, roomCode) {
+          const uid = socialUid || (currentUser && currentUser.uid);
+          if (!uid) return;
+          socialUid = uid;
+          const myPresRef = ref(rtdb, SOCIAL_BASE + '/presence/' + uid);
+          const cleanCode = roomCode ? String(roomCode).replace(/\D/g, '').slice(0, 4) : null;
+          const payload = {
+            online: true,
+            lastSeen: Date.now(),
+            roomType: roomType || null,
+            roomCode: cleanCode || null
+          };
+          set(myPresRef, payload).catch(() => {
+            update(myPresRef, payload).catch(() => {});
+          });
+          try {
+            onDisconnect(myPresRef).set({ online: false, lastSeen: Date.now(), roomType: null, roomCode: null });
+          } catch (e) {}
+        }
+
+        function joinFriendRoom(roomInfo) {
+          if (!roomInfo || !roomInfo.code) return;
+          if (elFriendsModal) elFriendsModal.classList.add('hidden');
+          if (roomInfo.type === 'music') {
+            if (elMusicModal) elMusicModal.classList.remove('hidden');
+            enterMusicRoom(roomInfo.code);
+          } else if (roomInfo.type === 'cinema') {
+            if (elCinemaModal) elCinemaModal.classList.remove('hidden');
+            enterCinemaRoom(roomInfo.code);
+          } else if (roomInfo.type === 'uno') {
+            if (elUnoModal) elUnoModal.classList.remove('hidden');
+            enterUnoRoom(roomInfo.code, false);
+          }
+        }
+
         function switchFriendsTab(tab) {
           if (tab === 'admin' && !isCurrentUserAdmin()) tab = 'notifs';
           socialActiveTab = tab;
@@ -11877,6 +11735,7 @@
             list.forEach((fr) => {
               const online = isFriendOnline(fr.uid);
               const isSm = !!(socialSoulmate && socialSoulmate.uid === fr.uid);
+              const roomInfo = getFriendRoomInfo(fr.uid);
               const item = document.createElement('div');
               item.className = 'friends-item' + (isSm ? ' soulmate' : '');
 
@@ -11889,12 +11748,23 @@
               nm.addEventListener('click', () => openCafeUserProfile(fr.uid, fr.name || 'Oyuncu'));
               const sub = document.createElement('div');
               sub.className = 'friends-item-sub';
-              sub.textContent = (isSm ? 'Ruh İkizi · ' : '') + (online ? 'Çevrimiçi' : 'Çevrimdışı');
+              const statusText = online ? (roomInfo ? roomInfo.label : 'Boşta') : 'Çevrimdışı';
+              sub.textContent = (isSm ? 'Ruh İkizi · ' : '') + statusText;
               left.appendChild(nm);
               left.appendChild(sub);
 
               const right = document.createElement('div');
               right.className = 'friends-item-right';
+
+              if (online && roomInfo) {
+                const joinBtn = document.createElement('button');
+                joinBtn.type = 'button';
+                joinBtn.className = 'btn-primary green';
+                joinBtn.style.cssText = 'padding:4px 10px;font-size:0.72rem;box-shadow:none;';
+                joinBtn.textContent = 'Katıl';
+                joinBtn.addEventListener('click', () => joinFriendRoom(roomInfo));
+                right.appendChild(joinBtn);
+              }
 
               const msgBtn = document.createElement('button');
               msgBtn.type = 'button';
@@ -12478,8 +12348,10 @@
           // Online durumunu (presence) işaretle ve bağlantı kopunca offline yap
           const myPresRef = ref(rtdb, SOCIAL_BASE + '/presence/' + socialUid);
           try {
-            await set(myPresRef, { online: true, lastSeen: Date.now() });
-            onDisconnect(myPresRef).set({ online: false, lastSeen: Date.now() });
+            const initRoomType = activeMusicRoomCode ? 'music' : (activeCinemaRoomCode ? 'cinema' : (activeUnoRoomCode ? 'uno' : null));
+            const initRoomCode = activeMusicRoomCode || activeCinemaRoomCode || activeUnoRoomCode || null;
+            await set(myPresRef, { online: true, lastSeen: Date.now(), roomType: initRoomType, roomCode: initRoomCode });
+            onDisconnect(myPresRef).set({ online: false, lastSeen: Date.now(), roomType: null, roomCode: null });
           } catch (e) {}
 
           // Arkadaşları dinle
