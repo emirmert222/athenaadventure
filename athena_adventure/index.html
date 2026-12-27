@@ -1959,6 +1959,11 @@
       overflow: hidden;
     }
 
+    .cinema-shield { position:absolute; inset:0; z-index:2; cursor:default; }
+    .cinema-tools { position:absolute; right:8px; bottom:8px; z-index:3; display:flex; gap:6px; }
+    .cinema-tools button { border:1px solid rgba(255,255,255,0.3); border-radius:10px; background:rgba(0,0,0,0.65); color:#fff; padding:6px 10px; font-weight:800; cursor:pointer; }
+    .cinema-screen-frame:fullscreen { max-height:none; border:0; border-radius:0; }
+
     /* UNO OYUNU */
     .uno-panel {
       width: 100%;
@@ -3510,7 +3515,7 @@
           try { sources.push(window.localStorage.getItem(SAVE_KEY)); } catch (e) {}
           sources.push(this.readCookie());
           sources.push(this.readWindowName());
-          sources.push(this.readUrlHash());
+          
           for (let i = 0; i < sources.length; i++) {
             const raw = sources[i];
             if (!raw) continue;
@@ -3524,7 +3529,7 @@
           try { window.localStorage.setItem(SAVE_KEY, raw); } catch (e) {}
           this.writeCookie(raw);
           this.writeWindowName(raw);
-          this.writeUrlHash(raw);
+          
           if (window.CloudAccount && typeof window.CloudAccount.scheduleSync === 'function') {
             window.CloudAccount.scheduleSync();
           }
@@ -7433,7 +7438,7 @@
         if (dom.profileAvatarPreview) {
           const av = isOwn ? SaveManager.getSourisAvatar() : (data.sourisAvatar || '');
           if (av) {
-            dom.profileAvatarPreview.innerHTML = '<img src="' + av + '" alt="Avatar" />';
+            const img = document.createElement('img'); img.alt = 'Avatar'; img.src = av; dom.profileAvatarPreview.replaceChildren(img);
           } else {
             dom.profileAvatarPreview.textContent = String(username || 'M').charAt(0).toUpperCase();
           }
@@ -7460,7 +7465,7 @@
         if (dom.profileAvatarPreview) {
           const av = isOwn ? SaveManager.getSourisAvatar() : (data.sourisAvatar || '');
           if (av) {
-            dom.profileAvatarPreview.innerHTML = '<img src="' + av + '" alt="Avatar" />';
+            const img = document.createElement('img'); img.alt = 'Avatar'; img.src = av; dom.profileAvatarPreview.replaceChildren(img);
           } else {
             dom.profileAvatarPreview.textContent = String(username || 'M').charAt(0).toUpperCase();
           }
@@ -10261,6 +10266,109 @@
           return Math.max(0, base + elapsed);
         }
 
+        /* SYNC-START */
+        let cinemaPlayer = null; // { time, seek, play, pause, playing, busy, duration, mute, muted }
+        let cinemaSyncTimer = null;
+        let cinemaPlayTries = 0;
+
+        function syncCinemaPlayer() {
+          const v = currentCinemaVideo;
+          const pl = cinemaPlayer;
+          if (!v || !pl) return;
+          let target = computeCinemaCurrentPos(v);
+          const dur = pl.duration();
+          if (dur > 0 && target >= dur - 0.5) return; // video bitti
+          if (v.isPlaying === false) {
+            cinemaPlayTries = 0;
+            if (pl.playing()) pl.pause();
+            if (Math.abs(pl.time() - target) > 0.5) { pl.seek(target); pl.pause(); }
+            return;
+          }
+          if (pl.busy()) return; // yüklenirken tekrar tekrar sarma
+          if (Math.abs(pl.time() - target) > 1.5) pl.seek(target);
+          if (pl.playing()) { cinemaPlayTries = 0; return; }
+          // Tarayıcı sesli otomatik oynatmayı engellerse sessiz başlat
+          if (++cinemaPlayTries > 2 && !pl.muted()) pl.mute(true);
+          pl.play();
+        }
+        /* SYNC-END */
+
+        function stopCinemaSync() {
+          if (cinemaSyncTimer) window.clearInterval(cinemaSyncTimer);
+          cinemaSyncTimer = null;
+          cinemaPlayer = null;
+          cinemaPlayTries = 0;
+        }
+
+        function attachCinemaPlayer(player) {
+          cinemaPlayer = player;
+          const tools = document.createElement('div');
+          tools.className = 'cinema-tools';
+          const sound = document.createElement('button');
+          sound.type = 'button';
+          const label = () => { sound.textContent = player.muted() ? '🔇 Sesi Aç' : '🔊 Ses'; };
+          sound.addEventListener('click', () => { player.mute(!player.muted()); window.setTimeout(label, 100); });
+          const full = document.createElement('button');
+          full.type = 'button';
+          full.textContent = '⛶';
+          full.addEventListener('click', () => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else if (elCinemaScreenWrap.requestFullscreen) elCinemaScreenWrap.requestFullscreen();
+          });
+          tools.append(sound, full);
+          const shield = document.createElement('div');
+          shield.className = 'cinema-shield';
+          elCinemaScreenWrap.append(shield, tools);
+          label();
+          if (cinemaSyncTimer) window.clearInterval(cinemaSyncTimer);
+          cinemaSyncTimer = window.setInterval(() => { syncCinemaPlayer(); label(); }, 1000);
+          syncCinemaPlayer();
+        }
+
+        function loadYouTubeApi() {
+          if (window.YT && window.YT.Player) return Promise.resolve();
+          if (!window._ytApiPromise) {
+            window._ytApiPromise = new Promise((resolve) => {
+              window.onYouTubeIframeAPIReady = resolve;
+              const tag = document.createElement('script');
+              tag.src = 'https://www.youtube.com/iframe_api';
+              tag.onerror = () => { window._ytApiPromise = null; if (elCinemaNowPlaying) elCinemaNowPlaying.textContent = '🔴 YouTube yüklenemedi.'; };
+              document.head.appendChild(tag);
+            });
+          }
+          return window._ytApiPromise;
+        }
+
+        function createYouTubeSync(videoId, key) {
+          const host = document.createElement('div');
+          elCinemaScreenWrap.appendChild(host);
+          loadYouTubeApi().then(() => {
+            if (renderedCinemaSyncKey !== key || !host.isConnected) return;
+            const yt = new window.YT.Player(host, {
+              videoId: videoId,
+              width: '100%',
+              height: '100%',
+              playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1 },
+              events: {
+                onReady: () => {
+                  if (renderedCinemaSyncKey !== key) return;
+                  attachCinemaPlayer({
+                    time: () => yt.getCurrentTime() || 0,
+                    duration: () => yt.getDuration() || 0,
+                    seek: (t) => yt.seekTo(t, true),
+                    play: () => yt.playVideo(),
+                    pause: () => yt.pauseVideo(),
+                    playing: () => yt.getPlayerState() === 1,
+                    busy: () => yt.getPlayerState() === 3,
+                    muted: () => yt.isMuted(),
+                    mute: (m) => (m ? yt.mute() : yt.unMute())
+                  });
+                }
+              }
+            });
+          });
+        }
+
         function renderCinemaChat() {
           if (!elCinemaChatMessages) return;
           elCinemaChatMessages.innerHTML = '';
@@ -10381,6 +10489,7 @@
           if (!currentCinemaVideo) {
             if (elCinemaModal) elCinemaModal.classList.remove('cinema-lights-off');
             renderedCinemaSyncKey = '';
+            stopCinemaSync();
             elCinemaNowPlaying.textContent = 'Şu an oynayan video yok.';
             elCinemaScreenWrap.innerHTML =
               '<div class="cinema-screen-empty">' +
@@ -10428,57 +10537,47 @@
           if (btnCinemaOpenExternal) btnCinemaOpenExternal.classList.remove('hidden');
           if (btnCinemaCloseVideo) btnCinemaCloseVideo.classList.remove('hidden');
 
-          // Direkt MP4/WebM/OGG videolarında HTML5 <video> ile kesintisiz canlı senkronizasyon
-          if (provider === 'direct') {
-            const directKey = 'direct|' + vid;
-            let videoEl = document.getElementById('cinemaDirectVideo');
-            if (!videoEl || renderedCinemaSyncKey !== directKey) {
-              renderedCinemaSyncKey = directKey;
+          // Direkt video ve YouTube: herkes aynı saniyede, tıklama kapalı
+          if (provider === 'direct' || provider === 'youtube') {
+            const key = provider + '|' + vid;
+            if (renderedCinemaSyncKey !== key) {
+              stopCinemaSync();
+              renderedCinemaSyncKey = key;
               elCinemaScreenWrap.innerHTML = '';
-              videoEl = document.createElement('video');
-              videoEl.id = 'cinemaDirectVideo';
-              videoEl.src = vid;
-              videoEl.controls = true;
-              videoEl.playsInline = true;
-              videoEl.preload = 'auto';
-              videoEl.addEventListener('loadedmetadata', () => {
-                try {
-                  const target = computeCinemaCurrentPos(currentCinemaVideo);
-                  if (Number.isFinite(target) && target > 0) videoEl.currentTime = target;
-                  if (currentCinemaVideo && currentCinemaVideo.isPlaying !== false) {
-                    const p = videoEl.play();
-                    if (p && typeof p.catch === 'function') p.catch(() => {});
-                  }
-                } catch (e) {}
-              });
-              elCinemaScreenWrap.appendChild(videoEl);
+              if (provider === 'youtube') {
+                createYouTubeSync(vid, key);
+              } else {
+                const el = document.createElement('video');
+                el.src = vid;
+                el.playsInline = true;
+                el.preload = 'auto';
+                el.disablePictureInPicture = true;
+                elCinemaScreenWrap.appendChild(el);
+                attachCinemaPlayer({
+                  time: () => el.currentTime || 0,
+                  duration: () => el.duration || 0,
+                  seek: (t) => { if (el.readyState >= 1) el.currentTime = t; },
+                  play: () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); },
+                  pause: () => el.pause(),
+                  playing: () => !el.paused,
+                  busy: () => el.seeking || el.readyState < 1,
+                  muted: () => el.muted,
+                  mute: (m) => { el.muted = m; }
+                });
+              }
             } else {
-              try {
-                const target = computeCinemaCurrentPos(currentCinemaVideo);
-                if (Number.isFinite(target) && Math.abs((videoEl.currentTime || 0) - target) > 1.5) {
-                  videoEl.currentTime = target;
-                }
-                if (isPlaying) {
-                  const p = videoEl.play();
-                  if (p && typeof p.catch === 'function') p.catch(() => {});
-                } else {
-                  videoEl.pause();
-                }
-              } catch (e) {}
+              syncCinemaPlayer();
             }
             return;
           }
 
-          // YouTube / Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe
+          // Dailymotion / Vimeo / Drive / OK.ru / Genel Iframe (senkron kontrol yok)
           const syncKey = provider + '|' + vid + '|' + (isPlaying ? '1' : '0') + '|' + stamp;
           if (renderedCinemaSyncKey !== syncKey) {
+            stopCinemaSync();
             renderedCinemaSyncKey = syncKey;
             let src = '';
-            if (provider === 'youtube') {
-              const startParam = pos > 0 ? ('&start=' + pos) : '';
-              src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(vid) +
-                '?autoplay=' + (isPlaying ? '1' : '0') + '&rel=0&playsinline=1' + startParam;
-            } else if (provider === 'dailymotion') {
+            if (provider === 'dailymotion') {
               src = 'https://geo.dailymotion.com/player.html?video=' + encodeURIComponent(vid) +
                 '&autoplay=' + (isPlaying ? 'true' : 'false') + (pos > 0 ? ('&startTime=' + pos) : '');
             } else if (provider === 'vimeo') {
