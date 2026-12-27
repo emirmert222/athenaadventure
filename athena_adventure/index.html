@@ -9040,10 +9040,35 @@
 
           if (overLimit) {
             delete hands[myId];
-            lastAction = '💀 ' + myName + ' 12 kartı geçtiği için elendi!';
-            if (typeof window.showToast === 'function') {
-              window.showToast(lastAction, '', 2800);
+            lastAction = '💀 ' + myName + ' 12 kartı geçtiği için elendi ve odadan atıldı!';
+            const remainingUids = order.filter((uid) => uid !== myId && Array.isArray(hands[uid]));
+            const nextSeats = Object.assign({}, unoState.seats || {});
+            for (let i = 0; i < 4; i++) {
+              const s = nextSeats['seat_' + i];
+              if (s && s.uid === myId) nextSeats['seat_' + i] = null;
             }
+            if (remainingUids.length === 1) {
+              const lastUid = remainingUids[0];
+              const lastSeatKey = Object.keys(nextSeats).find((k) => nextSeats[k] && nextSeats[k].uid === lastUid);
+              winnerName = (lastSeatKey && nextSeats[lastSeatKey] && nextSeats[lastSeatKey].name) ? nextSeats[lastSeatKey].name : 'Oyuncu';
+              lastAction = '💀 ' + myName + ' elendi! 🏆 ' + winnerName + ' otomatik kazandı! (+50 Uno Puanı)';
+            }
+            await updateUnoRoom({
+              deck: deck,
+              hands: hands,
+              seats: nextSeats,
+              pendingDraw: 0,
+              turnUid: remainingUids.length > 0 ? remainingUids[0] : nextUid,
+              turnDeadline: getSyncedNow() + 10000,
+              lastWild4Meta: null,
+              winnerName: winnerName,
+              lastAction: lastAction
+            });
+            if (typeof window.showToast === 'function') {
+              window.showToast(lastAction, '', 3200);
+            }
+            await leaveUnoRoom();
+            return;
           }
 
           await updateUnoRoom({
@@ -9291,9 +9316,28 @@
             if (data.winnerName) elUnoStatusBar.textContent = '🏆 Kazanan: ' + data.winnerName + '! (Yeni oyun için kurallar ve Başlat menüsü açık)';
             else elUnoStatusBar.textContent = (isMyTurn ? '🟢 SIRA SENDE! ' : '⏳ Sıra rakipte... ') + (data.lastAction || '');
           }
-          if (elUnoTopWrap) {
-            elUnoTopWrap.innerHTML = '';
-            if (data.topCard) elUnoTopWrap.appendChild(renderUnoCardEl(data.topCard, true, null));
+          if (data.started && data.winnerName && !data._winRewardHandled) {
+            const myNameNow = window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu';
+            if (data.winnerName === myNameNow && unoState && unoState._lastAwardedWinner !== data.winnerName + '_' + (data.turnDeadline || '')) {
+              unoState._lastAwardedWinner = data.winnerName + '_' + (data.turnDeadline || '');
+              if (window.SaveManager) {
+                window.SaveManager.data.unoPoints = (Number(window.SaveManager.data.unoPoints) || 0) + 50;
+                window.SaveManager.save();
+                if (window.CloudAccount && typeof window.CloudAccount.pushNow === 'function') {
+                  window.CloudAccount.pushNow();
+                }
+              }
+              playUnoSfx('win');
+              if (typeof window.showToast === 'function') {
+                window.showToast('🏆 Tebrikler! Rakip elendi, +50 Uno Puanı kazandın!', '', 3200);
+              }
+              window.setTimeout(() => {
+                if (unoRoomCode && unoState && unoState.winnerName === myNameNow && getOrderedUnoPlayers(unoState.seats).length <= 1) {
+                  leaveUnoRoom();
+                  if (elUnoModal) elUnoModal.classList.remove('hidden');
+                }
+              }, 2400);
+            }
           }
           if (elUnoColorBadge) elUnoColorBadge.textContent = UNO_COLOR_NAMES[activeColor] || activeColor;
           if (elUnoPendingDraw) elUnoPendingDraw.textContent = String(pendingDraw);
