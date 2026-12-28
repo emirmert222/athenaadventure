@@ -296,6 +296,9 @@
     .btn-ghost:active { transform: scale(0.96); }
 
     /* CHARACTER SELECT */
+    #selectOverlay .panel {
+      max-width: 1020px;
+    }
     .select-topbar {
       display: flex;
       align-items: center;
@@ -1826,8 +1829,13 @@
 
     /* MÜZİK ODASI */
     .music-room-panel {
+      position: relative;
+      isolation: isolate;
       width: 100%;
       max-width: 720px;
+      max-height: 92vh;
+      overflow-y: auto;
+      overflow-x: hidden;
       background: linear-gradient(165deg, rgba(20, 14, 46, 0.96), rgba(10, 18, 38, 0.98));
       border: 2px solid rgba(167, 139, 250, 0.55);
       border-radius: 26px;
@@ -1835,6 +1843,156 @@
       box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
       color: #f3e8ff;
       text-align: center;
+    }
+    .music-room-panel > *:not(.music-disco-bg):not(.disco-ball-wrap) {
+      position: relative;
+      z-index: 2;
+    }
+    .music-disco-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .music-disco-glow {
+      position: absolute;
+      inset: -35%;
+      background:
+        radial-gradient(circle at 22% 28%, rgba(236, 72, 153, 0.28), transparent 42%),
+        radial-gradient(circle at 78% 24%, rgba(56, 189, 248, 0.26), transparent 44%),
+        radial-gradient(circle at 52% 82%, rgba(168, 85, 247, 0.28), transparent 46%),
+        radial-gradient(circle at 82% 76%, rgba(52, 211, 153, 0.2), transparent 40%);
+      animation: discoGlowSpin 11s ease-in-out infinite alternate;
+      filter: blur(18px);
+    }
+    .disco-beam {
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      width: 150px;
+      height: 150%;
+      transform-origin: top center;
+      opacity: 0.24;
+      filter: blur(10px);
+      clip-path: polygon(46% 0%, 54% 0%, 100% 100%, 0% 100%);
+    }
+    .disco-beam.b1 {
+      background: linear-gradient(180deg, rgba(244, 114, 182, 0.95), transparent 82%);
+      animation: discoBeamSweep1 5.2s ease-in-out infinite alternate;
+    }
+    .disco-beam.b2 {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.95), transparent 82%);
+      animation: discoBeamSweep2 6.4s ease-in-out infinite alternate;
+    }
+    .disco-beam.b3 {
+      background: linear-gradient(180deg, rgba(192, 132, 252, 0.95), transparent 82%);
+      animation: discoBeamSweep3 4.8s ease-in-out infinite alternate;
+    }
+    .disco-beam.b4 {
+      background: linear-gradient(180deg, rgba(74, 222, 128, 0.9), transparent 82%);
+      animation: discoBeamSweep4 7.1s ease-in-out infinite alternate;
+    }
+    .disco-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      opacity: 0.72;
+      filter: blur(1px);
+      animation: discoDotDrift 6.5s ease-in-out infinite alternate;
+    }
+    .disco-dot.d1 { top: 22%; left: 12%; background: #f472b6; box-shadow: 0 0 14px #f472b6; animation-duration: 5.4s; }
+    .disco-dot.d2 { top: 34%; right: 14%; background: #38bdf8; box-shadow: 0 0 14px #38bdf8; animation-duration: 6.2s; animation-delay: -1.4s; }
+    .disco-dot.d3 { top: 64%; left: 18%; background: #c084fc; box-shadow: 0 0 14px #c084fc; animation-duration: 7s; animation-delay: -2.6s; }
+    .disco-dot.d4 { top: 58%; right: 20%; background: #4ade80; box-shadow: 0 0 14px #4ade80; animation-duration: 5.8s; animation-delay: -0.9s; }
+    .disco-dot.d5 { top: 18%; left: 72%; background: #fde047; box-shadow: 0 0 14px #fde047; animation-duration: 6.6s; animation-delay: -3.1s; }
+    .disco-dot.d6 { top: 76%; left: 56%; background: #fb7185; box-shadow: 0 0 14px #fb7185; animation-duration: 5.1s; animation-delay: -2.1s; }
+    .disco-ball-wrap {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+    .disco-cord {
+      width: 2px;
+      height: 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), #e2e8f0);
+    }
+    .disco-ball {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 32% 28%, #ffffff 0%, #cbd5e1 35%, #64748b 72%, #1e1b4b 100%);
+      box-shadow:
+        0 0 18px rgba(255, 255, 255, 0.55),
+        0 0 36px rgba(192, 132, 252, 0.65),
+        inset -6px -8px 14px rgba(15, 23, 42, 0.65);
+      animation: discoBallPulse 2.4s ease-in-out infinite alternate;
+    }
+    .disco-ball::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.58) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255, 255, 255, 0.52) 1px, transparent 1px),
+        radial-gradient(circle at 25% 35%, rgba(244, 114, 182, 0.8) 0 3px, transparent 4px),
+        radial-gradient(circle at 68% 30%, rgba(56, 189, 248, 0.85) 0 3px, transparent 4px),
+        radial-gradient(circle at 46% 68%, rgba(253, 224, 71, 0.8) 0 3px, transparent 4px);
+      background-size: 8px 8px, 8px 8px, 24px 24px, 24px 24px, 24px 24px;
+      animation: discoBallSpin 3.4s linear infinite;
+      mix-blend-mode: screen;
+    }
+    .disco-ball::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.85), transparent 46%);
+    }
+    @keyframes discoGlowSpin {
+      0% { transform: translate(-4%, -3%) rotate(0deg) scale(1); }
+      50% { transform: translate(4%, 3%) rotate(18deg) scale(1.08); }
+      100% { transform: translate(-3%, 4%) rotate(-14deg) scale(1.04); }
+    }
+    @keyframes discoBeamSweep1 {
+      0% { transform: translateX(-50%) rotate(-58deg); }
+      100% { transform: translateX(-50%) rotate(12deg); }
+    }
+    @keyframes discoBeamSweep2 {
+      0% { transform: translateX(-50%) rotate(56deg); }
+      100% { transform: translateX(-50%) rotate(-18deg); }
+    }
+    @keyframes discoBeamSweep3 {
+      0% { transform: translateX(-50%) rotate(-26deg); }
+      100% { transform: translateX(-50%) rotate(44deg); }
+    }
+    @keyframes discoBeamSweep4 {
+      0% { transform: translateX(-50%) rotate(28deg); }
+      100% { transform: translateX(-50%) rotate(-46deg); }
+    }
+    @keyframes discoBallSpin {
+      0% { background-position: 0 0, 0 0, 0 0, 12px 6px, 6px 14px; }
+      100% { background-position: 24px 0, 0 0, 24px 0, 36px 6px, 30px 14px; }
+    }
+    @keyframes discoBallPulse {
+      0% { box-shadow: 0 0 16px rgba(255, 255, 255, 0.5), 0 0 30px rgba(236, 72, 153, 0.55), inset -6px -8px 14px rgba(15, 23, 42, 0.65); }
+      100% { box-shadow: 0 0 22px rgba(255, 255, 255, 0.75), 0 0 42px rgba(56, 189, 248, 0.72), inset -6px -8px 14px rgba(15, 23, 42, 0.65); }
+    }
+    @keyframes discoDotDrift {
+      0% { transform: translate(0, 0) scale(0.85); opacity: 0.4; }
+      50% { transform: translate(26px, -18px) scale(1.25); opacity: 0.9; }
+      100% { transform: translate(-20px, 22px) scale(0.95); opacity: 0.55; }
     }
     .music-room-header {
       display: flex;
@@ -1919,6 +2077,18 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .music-seat-title {
+      font-size: 0.64rem;
+      font-weight: 800;
+      color: #ffd8e8;
+      line-height: 1.1;
+      margin-top: -2px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      opacity: 0.92;
     }
     .music-seat-empty-text {
       font-size: 0.78rem;
@@ -2475,7 +2645,7 @@
           </svg>
         </div>
         <h1 class="intro-title">Athena Adventure</h1>
-        <p class="intro-subtitle">Sürüm: 3.0 <span class="heart-beat">❤️</span></p>
+        <p class="intro-subtitle">Sürüm: 4.0 <span class="heart-beat">❤️</span></p>
         <div class="intro-actions">
           <button type="button" class="btn-primary" id="btnIntroStart">Başla ✨</button>
           <button type="button" class="btn-about" id="btnAbout">Hakkında</button>
@@ -2857,6 +3027,23 @@
     <!-- MÜZİK ODASI MODAL -->
     <div id="musicRoomModal" class="overlay hidden">
       <div class="music-room-panel">
+        <div class="music-disco-bg" aria-hidden="true">
+          <div class="music-disco-glow"></div>
+          <div class="disco-beam b1"></div>
+          <div class="disco-beam b2"></div>
+          <div class="disco-beam b3"></div>
+          <div class="disco-beam b4"></div>
+          <span class="disco-dot d1"></span>
+          <span class="disco-dot d2"></span>
+          <span class="disco-dot d3"></span>
+          <span class="disco-dot d4"></span>
+          <span class="disco-dot d5"></span>
+          <span class="disco-dot d6"></span>
+        </div>
+        <div class="disco-ball-wrap" aria-hidden="true">
+          <div class="disco-cord"></div>
+          <div class="disco-ball"></div>
+        </div>
         <div class="music-room-header">
           <div class="music-room-title">🎵 Müzik Odası <span id="musicRoomCodeBadge" class="hidden" style="font-size:0.78rem;padding:2px 9px;border-radius:999px;background:rgba(125,211,252,0.18);border:1px solid rgba(125,211,252,0.55);color:#e0f2fe;vertical-align:middle;margin-left:6px;">Kod: ----</span></div>
           <div class="music-room-badge">👥 <span id="musicRoomCount">0</span>/4 Koltuk</div>
@@ -3733,12 +3920,29 @@
           return Array.isArray(this.data.sourisOwnedFaces) && this.data.sourisOwnedFaces.indexOf(faceId) >= 0;
         },
         buySourisFace: function (faceId, price) {
-          if (this.hasSourisFace(faceId)) return true;
+          if (this.hasSourisFace(faceId)) {
+            if (faceId === 'ataturk') {
+              if (!Array.isArray(this.data.sourisEarnedTitles)) this.data.sourisEarnedTitles = ['minik_fare'];
+              if (this.data.sourisEarnedTitles.indexOf('Ya İstiklal, Ya Ölüm!') === -1) {
+                this.data.sourisEarnedTitles.push('Ya İstiklal, Ya Ölüm!');
+              }
+              this.data.sourisSelectedTitleId = 'Ya İstiklal, Ya Ölüm!';
+              this.save();
+            }
+            return true;
+          }
           if ((this.data.sourisTotalCheese || 0) < price) return false;
           this.data.sourisTotalCheese -= price;
           if (!Array.isArray(this.data.sourisOwnedFaces)) this.data.sourisOwnedFaces = ['none'];
           this.data.sourisOwnedFaces.push(faceId);
           this.data.sourisFace = faceId;
+          if (faceId === 'ataturk') {
+            if (!Array.isArray(this.data.sourisEarnedTitles)) this.data.sourisEarnedTitles = ['minik_fare'];
+            if (this.data.sourisEarnedTitles.indexOf('Ya İstiklal, Ya Ölüm!') === -1) {
+              this.data.sourisEarnedTitles.push('Ya İstiklal, Ya Ölüm!');
+            }
+            this.data.sourisSelectedTitleId = 'Ya İstiklal, Ya Ölüm!';
+          }
           this.save();
           return true;
         },
@@ -5784,6 +5988,105 @@
           c.moveTo(5.2, 3.6); c.quadraticCurveTo(9.2 - w2 * 0.5, 9.5, 7.2 - w2 * 0.85, 14.8);
           c.stroke();
           c.restore();
+        } else if (charId === 'souris' && sFace === 'ataturk') {
+          // Atatürk maskesi (paylaşılan mareşal portresine göre: belirgin kaşlar, keskin mavi gözler, karakteristik bıyık ve net yüz hatları)
+          c.save();
+          c.translate(headX + 2, headY + 1);
+          // Şapkasız kullanıldığında da temiz görünmesi için kısa geriye taranmış sarı/kumral saç
+          c.fillStyle = '#b08b4f';
+          c.beginPath();
+          c.arc(0, -3.5, 9.2, Math.PI * 1.02, Math.PI * 1.98);
+          c.fill();
+          // Yan kulak detayları
+          c.fillStyle = '#dfc0a2';
+          c.strokeStyle = '#6e523c';
+          c.lineWidth = 0.8;
+          c.beginPath(); c.ellipse(-8.3, 0.2, 1.4, 2.5, -0.1, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.beginPath(); c.ellipse(8.3, 0.2, 1.4, 2.5, 0.1, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Yüz konturu ve portre ten gölgelendirmesi
+          const atFaceGrad = c.createRadialGradient(-1.5, -1.8, 1.5, 0, 1.2, 10.8);
+          atFaceGrad.addColorStop(0, '#fae8d6');
+          atFaceGrad.addColorStop(0.65, '#ead0b5');
+          atFaceGrad.addColorStop(1, '#c5a07d');
+          c.fillStyle = atFaceGrad;
+          c.strokeStyle = '#5c4330';
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.moveTo(-8.4, -4.6);
+          c.quadraticCurveTo(-8.8, 2.6, -5.8, 8.0);
+          c.quadraticCurveTo(0, 11.4, 5.8, 8.0);
+          c.quadraticCurveTo(8.8, 2.6, 8.4, -4.6);
+          c.quadraticCurveTo(0, -9.0, -8.4, -4.6);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          // Elmacık kemiği ve çene hattı gölgesi
+          c.fillStyle = 'rgba(122, 84, 58, 0.24)';
+          c.beginPath(); c.ellipse(-5.5, 2.7, 1.7, 2.9, 0.2, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(5.5, 2.7, 1.7, 2.9, -0.2, 0, Math.PI * 2); c.fill();
+          // Belirgin, keskin kararlı kaşlar
+          c.strokeStyle = '#422e1a';
+          c.lineWidth = 1.55;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(-6.4, -3.4);
+          c.quadraticCurveTo(-3.7, -4.6, -1.1, -3.2);
+          c.moveTo(1.1, -3.2);
+          c.quadraticCurveTo(3.7, -4.6, 6.4, -3.4);
+          c.stroke();
+          // Keskin mavi gözler (ak + parlak mavi iris + siyah bebek + ışık parlaması)
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.ellipse(-3.6, -1.5, 2.1, 1.2, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.6, -1.5, 2.1, 1.2, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#1d74e8';
+          c.beginPath(); c.arc(-3.5, -1.5, 1.1, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.5, -1.5, 1.1, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+          c.beginPath(); c.arc(-3.5, -1.5, 0.52, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.5, -1.5, 0.52, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-3.85, -1.85, 0.34, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.15, -1.85, 0.34, 0, Math.PI * 2); c.fill();
+          // Üst göz kapağı çizgisi
+          c.strokeStyle = '#332418';
+          c.lineWidth = 0.9;
+          c.beginPath();
+          c.moveTo(-5.7, -1.8); c.quadraticCurveTo(-3.6, -2.9, -1.5, -1.7);
+          c.moveTo(1.5, -1.7); c.quadraticCurveTo(3.6, -2.9, 5.7, -1.8);
+          c.stroke();
+          // Düz ve belirgin burun çizgisi + hafif burun gölgesi
+          c.strokeStyle = '#7f5e42';
+          c.lineWidth = 0.95;
+          c.beginPath();
+          c.moveTo(0, -2.1);
+          c.lineTo(0.2, 1.6);
+          c.moveTo(-1.3, 1.85);
+          c.quadraticCurveTo(0, 2.4, 1.3, 1.85);
+          c.stroke();
+          // Fotoğraftaki karakteristik gür ve düzgün kesilmiş bıyık
+          c.fillStyle = '#3c2a1a';
+          c.beginPath();
+          c.moveTo(0, 2.45);
+          c.quadraticCurveTo(-2.9, 2.2, -4.9, 4.55);
+          c.quadraticCurveTo(-2.3, 4.9, 0, 4.2);
+          c.quadraticCurveTo(2.3, 4.9, 4.9, 4.55);
+          c.quadraticCurveTo(2.9, 2.2, 0, 2.45);
+          c.closePath();
+          c.fill();
+          // Alt dudak ve çene vurgusu
+          c.strokeStyle = '#75503a';
+          c.lineWidth = 1.0;
+          c.beginPath();
+          c.moveTo(-2.2, 5.85);
+          c.quadraticCurveTo(0, 6.4, 2.2, 5.85);
+          c.stroke();
+          c.strokeStyle = 'rgba(102, 74, 52, 0.5)';
+          c.lineWidth = 0.75;
+          c.beginPath();
+          c.moveTo(-1.4, 7.8);
+          c.quadraticCurveTo(0, 8.45, 1.4, 7.8);
+          c.stroke();
+          c.restore();
         } else {
           // Göz & Lens
           let eyeCol = charId === 'black_maliketh' ? '#ff4d6d' : '#1f1620';
@@ -6031,6 +6334,58 @@
             c.arc(9.8, -4.2, 1.2, 0, Math.PI * 2);
             c.fill();
             c.restore();
+          } else if (sHat === 'ataturk') {
+            // Atatürk'ün fotoğraftaki yüksek koyu astragan kalpağı ve tepesindeki açık şerit detayı
+            c.save();
+            c.translate(headX + 1.5, headY - 7.5);
+            const kalpakGrad = c.createLinearGradient(-10, -16, 10, 3);
+            kalpakGrad.addColorStop(0, '#3a332c');
+            kalpakGrad.addColorStop(0.45, '#221d18');
+            kalpakGrad.addColorStop(1, '#120f0c');
+            c.fillStyle = kalpakGrad;
+            c.strokeStyle = '#090807';
+            c.lineWidth = 1.15;
+            c.beginPath();
+            // Alt alın hattı (hafif kavisli oturur)
+            c.moveTo(-9.2, 2.0);
+            // Sol kenar yukarı doğru hafif genişleyerek yükselir
+            c.quadraticCurveTo(-10.6, -6.5, -9.8, -13.5);
+            // Üst kubbe (fotoğraftaki hafif asimetrik yuvarlak tepe)
+            c.quadraticCurveTo(-5.0, -18.2, 0.6, -18.0);
+            c.quadraticCurveTo(6.6, -17.6, 10.4, -12.6);
+            // Sağ kenar aşağı iner
+            c.quadraticCurveTo(10.6, -5.5, 9.2, 2.0);
+            c.quadraticCurveTo(0, 0.2, -9.2, 2.0);
+            c.closePath();
+            c.fill();
+            c.stroke();
+
+            // Fotoğraftaki üst orta açık bej/gri dikey şerit işareti
+            c.fillStyle = '#c8beae';
+            c.fillRect(-1.3, -17.6, 2.8, 2.9);
+
+            // Astragan kürk dokusu (kısa kıvrımlı vurgular ve derinlik gölgeleri)
+            c.strokeStyle = 'rgba(220, 208, 190, 0.22)';
+            c.lineWidth = 0.85;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(-6.5, -12.0); c.quadraticCurveTo(-4.8, -13.2, -3.2, -11.6);
+            c.moveTo(2.4, -12.6); c.quadraticCurveTo(4.6, -13.8, 6.4, -12.0);
+            c.moveTo(-7.2, -7.2); c.quadraticCurveTo(-4.8, -8.5, -2.5, -6.8);
+            c.moveTo(-1.0, -8.0); c.quadraticCurveTo(1.5, -9.2, 3.8, -7.6);
+            c.moveTo(4.8, -6.8); c.quadraticCurveTo(6.8, -7.8, 8.2, -6.2);
+            c.moveTo(-6.4, -2.6); c.quadraticCurveTo(-3.6, -3.8, -1.0, -2.4);
+            c.moveTo(1.2, -2.8); c.quadraticCurveTo(4.0, -4.0, 6.8, -2.4);
+            c.stroke();
+
+            // Alt kenar gölge bandı
+            c.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+            c.lineWidth = 1.4;
+            c.beginPath();
+            c.moveTo(-8.8, 1.4);
+            c.quadraticCurveTo(0, -0.3, 8.8, 1.4);
+            c.stroke();
+            c.restore();
           }
         }
 
@@ -6042,10 +6397,8 @@
             const poleX = 16;
             const poleY = -12 + bob;
             const wave = Math.sin(t * 7.5) * 2.2;
-            // Karakterin yüzünü kapatmaması için öne eğik açı
             c.translate(poleX, poleY);
             c.rotate(0.42);
-            // Bayrak direği
             c.strokeStyle = '#6c4a2e';
             c.lineWidth = 2.4;
             c.lineCap = 'round';
@@ -6053,12 +6406,10 @@
             c.moveTo(0, 2);
             c.lineTo(0, -34);
             c.stroke();
-            // Altın topuz
             c.fillStyle = '#ffd43b';
             c.beginPath();
             c.arc(0, -35, 2.2, 0, Math.PI * 2);
             c.fill();
-            // Dalgalanan kırmızı bayrak gövdesi
             const fx = 0.2;
             const fy = -33.5;
             c.fillStyle = '#e30a17';
@@ -6072,7 +6423,6 @@
             c.closePath();
             c.fill();
             c.stroke();
-            // Hilal
             const cx = fx + 8.6;
             const cy = fy + 7.4 + wave * 0.35;
             c.fillStyle = '#ffffff';
@@ -6083,7 +6433,6 @@
             c.beginPath();
             c.arc(cx + 1.35, cy, 3.25, 0, Math.PI * 2);
             c.fill();
-            // Yıldız
             const sx = fx + 15.2;
             const sy = fy + 7.4 + wave * 0.45;
             c.fillStyle = '#ffffff';
@@ -6106,10 +6455,8 @@
             c.save();
             const sx = 16;
             const sy = -12 + bob;
-            // Karakterin yüzünü kapatmaması için öne eğik açı
             c.translate(sx, sy);
             c.rotate(0.55);
-            // Kıvrık altın topuzlu ahşap kabza (fotoğraftaki gibi)
             c.fillStyle = '#7c3f1d';
             c.strokeStyle = '#3b1c0a';
             c.lineWidth = 0.9;
@@ -6121,13 +6468,11 @@
             c.closePath();
             c.fill();
             c.stroke();
-            // Kabza perçinleri
             c.fillStyle = '#e2e8f0';
             c.beginPath();
             c.arc(0, 2.5, 0.55, 0, Math.PI * 2);
             c.arc(0, 5.2, 0.55, 0, Math.PI * 2);
             c.fill();
-            // Kıvrımlı pirinç/altın topuz
             c.fillStyle = '#d4af37';
             c.strokeStyle = '#7a5c00';
             c.lineWidth = 0.85;
@@ -6140,7 +6485,6 @@
             c.closePath();
             c.fill();
             c.stroke();
-            // Altın/pirinç balçak (haç biçimli, sivri kenarlı)
             c.fillStyle = '#d4af37';
             c.strokeStyle = '#7a5c00';
             c.lineWidth = 0.85;
@@ -6156,7 +6500,6 @@
             c.closePath();
             c.fill();
             c.stroke();
-            // Kavisli çift uçlu çelik namlu (fotoğraftaki pala formu)
             const bladeGrad = c.createLinearGradient(-6, -40, 6, -2);
             bladeGrad.addColorStop(0, '#f8fafc');
             bladeGrad.addColorStop(0.5, '#cbd5e1');
@@ -6166,15 +6509,14 @@
             c.lineWidth = 0.85;
             c.beginPath();
             c.moveTo(-2.5, -2.4);
-            c.quadraticCurveTo(-5.8, -16, -2.2, -30.5); // sol sırt kavisi
-            c.lineTo(-0.2, -39.5); // üst/sol sivri uç
-            c.quadraticCurveTo(0.8, -32, 2.0, -28.0); // orta V çentik
-            c.lineTo(4.2, -37.2); // alt/sağ sivri uç
-            c.quadraticCurveTo(4.8, -18, 2.5, -2.4); // sağ keskin ağız kavisi
+            c.quadraticCurveTo(-5.8, -16, -2.2, -30.5);
+            c.lineTo(-0.2, -39.5);
+            c.quadraticCurveTo(0.8, -32, 2.0, -28.0);
+            c.lineTo(4.2, -37.2);
+            c.quadraticCurveTo(4.8, -18, 2.5, -2.4);
             c.closePath();
             c.fill();
             c.stroke();
-            // Namlu üzeri ince siyah hat yazısı / kaligrafi detayı
             c.strokeStyle = 'rgba(20, 20, 24, 0.72)';
             c.lineWidth = 0.75;
             c.beginPath();
@@ -6183,7 +6525,6 @@
             c.moveTo(-1.8, -14.5);
             c.lineTo(-2.1, -21.0);
             c.stroke();
-            // Dairesel mühür detayı
             c.beginPath();
             c.arc(-0.9, -24.5, 1.8, 0, Math.PI * 2);
             c.stroke();
@@ -6497,7 +6838,6 @@
             ctx.fillStyle = '#ffca3a';
             ctx.beginPath(); ctx.arc(ox - 18, oy - o.height + 4, 4, 0, 6.28); ctx.fill();
             ctx.beginPath(); ctx.arc(ox + 18, oy - o.height + 4, 4, 0, 6.28); ctx.fill();
-            // Üst kısma küçük metalik çiviler
             const spikeCount = 5;
             const spikeStep = (o.w - 10) / (spikeCount - 1);
             for (let sp = 0; sp < spikeCount; sp++) {
@@ -6684,7 +7024,6 @@
                 ctx.globalAlpha = 1;
                 drawMouseCharacter(ctx, opChar, opx, opy, opScale, eff.flipAngle || 0, opAng, false, opCosmetics);
 
-                // Rakip ünvanı, kullanıcı adı ve emojisi
                 ctx.translate(opx, opy);
                 ctx.rotate(opAng);
                 ctx.textAlign = 'center';
@@ -6715,7 +7054,6 @@
         if (state.mode === 'playing' || state.mode === 'paused') {
           const p = state.player;
           const charScale = state.selectedChar === 'athena' ? (1.06 * getAthenaVisualScale()) : 1.06;
-          // Kullanıcı adı, ünvan ve emoji balonu (karakterin eğimine göre şekil alır)
           const px = p.worldX - state.cameraX;
           const py = groundY(p.worldX) - p.h - state.cameraY;
           drawMouseCharacter(ctx, state.selectedChar, px, py, charScale, p.flipAngle, p.angle, false);
@@ -6726,20 +7064,17 @@
           ctx.translate(px, py);
           ctx.rotate(p.angle);
           ctx.textAlign = 'center';
-          // Ünvan
           ctx.font = '800 11px sans-serif';
           ctx.fillStyle = pTitle.tier === 'admin' ? '#ff2a2a' : (pTitle.tier === 'lightning' ? '#7dd3fc' : (pTitle.tier === 'mythic' ? '#ffd43b' : (pTitle.tier === 'eternal' ? '#ff66c4' : '#ffd8e8')));
           ctx.shadowColor = pTitle.tier === 'admin' ? 'rgba(255, 0, 0, 0.95)' : 'rgba(0,0,0,0.85)';
           ctx.shadowBlur = pTitle.tier === 'admin' ? 12 : 4;
           ctx.fillText(pTitle.display, 0, -68 * charScale);
 
-          // Kullanıcı adı
           ctx.font = '900 13px sans-serif';
           ctx.fillStyle = '#ffffff';
           ctx.fillText(pName, 0, -83 * charScale);
           ctx.shadowBlur = 0;
 
-          // Emoji (kullanıcı adının üstünde, sadece fare simgesi olarak)
           if (state.activeEmoji && state.emojiTimer > 0) {
             drawMouseEmoji(ctx, state.activeEmoji, 2.0 - state.emojiTimer, 0, -110 * charScale);
           }
@@ -6791,14 +7126,12 @@
           const isAthenaMax = state.selectedChar === 'athena' && Math.round(state.currentSpeed * SPEED_HUD_FACTOR) >= 50;
           if (isMalikethMax) {
             const pulse = 0.5 + 0.5 * Math.sin(state.time * 12);
-            // Ekran kenarlarında kızıl hız vinyeti
             const vg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, viewW * 0.25, viewW * 0.5, viewH * 0.5, viewW * 0.72);
             vg.addColorStop(0, 'rgba(255, 77, 109, 0)');
             vg.addColorStop(1, 'rgba(255, 40, 85, ' + (0.14 + pulse * 0.1).toFixed(3) + ')');
             ctx.fillStyle = vg;
             ctx.fillRect(0, 0, viewW, viewH);
 
-            // Yoğun, uzun ve parlak kızıl-altın hız çizgileri
             for (let i = 0; i < 18; i++) {
               const speedMul = 1550 + (i % 4) * 320;
               const lx = ((state.time * speedMul + i * 137) % (viewW + 240));
@@ -6815,14 +7148,12 @@
             }
           } else if (isAthenaMax) {
             const pulse = 0.5 + 0.5 * Math.sin(state.time * 10);
-            // Ekran kenarlarında belirgin pembe hız vinyeti
             const vg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, viewW * 0.22, viewW * 0.5, viewH * 0.5, viewW * 0.68);
             vg.addColorStop(0, 'rgba(255, 102, 196, 0)');
             vg.addColorStop(1, 'rgba(255, 64, 172, ' + (0.24 + pulse * 0.14).toFixed(3) + ')');
             ctx.fillStyle = vg;
             ctx.fillRect(0, 0, viewW, viewH);
 
-            // Daha belirgin, uzun ve parlak pembe-beyaz hız çizgileri
             for (let i = 0; i < 20; i++) {
               const speedMul = 1450 + (i % 4) * 280;
               const lx = ((state.time * speedMul + i * 131) % (viewW + 240));
@@ -6856,12 +7187,9 @@
 
         if (isGhostAtmosphere) {
           const gFade = state.ghostTimer < 0.8 ? clamp(state.ghostTimer / 0.8, 0, 1) : 1;
-
-          // GPU dostu hafif hayalet sisi / bulanıklık hissi ve kromatik atmosfer
           ctx.fillStyle = 'rgba(56, 189, 248, ' + (0.09 * gFade).toFixed(3) + ')';
           ctx.fillRect(0, 0, viewW, viewH);
 
-          // Rastgele yatay glitch şeritleri (en fazla 4 adet, yüksek performans)
           for (let g = 0; g < 4; g++) {
             if (Math.random() < 0.48) continue;
             const gy = Math.random() * viewH;
@@ -6873,7 +7201,6 @@
             ctx.fillRect(shift, gy, viewW, gh);
           }
 
-          // Hafif tarama (scanline) çizgileri (seyrek çizim ile düşük maliyet)
           ctx.fillStyle = 'rgba(10, 18, 30, ' + (0.13 * gFade).toFixed(3) + ')';
           for (let sy = 0; sy < viewH; sy += 18) {
             ctx.fillRect(0, sy, viewW, 2);
@@ -6914,13 +7241,10 @@
         c.globalAlpha = alpha;
         c.translate(x, floatY);
         c.scale(popScale, popScale);
-
-        // Yumuşak dış gölge
         c.shadowColor = 'rgba(0, 0, 0, 0.28)';
         c.shadowBlur = 7;
         c.shadowOffsetY = 2;
 
-        // Kulak renkleri
         const faceTop = emojiId === 'angry' ? '#ffb3b3'
           : (emojiId === 'sad' ? '#d0ebff'
           : (emojiId === 'love' ? '#ffdeeb'
@@ -6930,7 +7254,6 @@
           : (emojiId === 'love' ? '#f783ac'
           : '#fcc419'));
 
-        // Sol ve sağ kulak (dış + iç pembe kavis)
         c.fillStyle = faceTop;
         c.strokeStyle = '#5c3b1e';
         c.lineWidth = 1.6;
@@ -6945,7 +7268,6 @@
         c.beginPath(); c.arc(-11.2, -12.3, 1.3, 0, Math.PI * 2); c.fill();
         c.beginPath(); c.arc(8.8, -12.3, 1.3, 0, Math.PI * 2); c.fill();
 
-        // Fare yüz dairesi (radial gradient ile hacim)
         const faceGrad = c.createRadialGradient(-3, -5, 2, 0, 1, 15.5);
         faceGrad.addColorStop(0, faceTop);
         faceGrad.addColorStop(1, faceBot);
@@ -6954,16 +7276,13 @@
         c.lineWidth = 1.9;
         c.beginPath(); c.ellipse(0, 0, 14, 12.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
 
-        // Üst alın parlaması
         c.fillStyle = 'rgba(255, 255, 255, 0.38)';
         c.beginPath(); c.ellipse(-3.5, -7.2, 5.5, 2.5, -0.22, 0, Math.PI * 2); c.fill();
 
-        // Yanak allıkları
         c.fillStyle = emojiId === 'angry' ? 'rgba(201, 42, 42, 0.45)' : 'rgba(255, 107, 157, 0.45)';
         c.beginPath(); c.ellipse(-7.8, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2); c.fill();
         c.beginPath(); c.ellipse(7.8, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2); c.fill();
 
-        // İnce fare bıyıkları
         c.strokeStyle = 'rgba(74, 47, 22, 0.65)';
         c.lineWidth = 1.1;
         c.lineCap = 'round';
@@ -6974,7 +7293,6 @@
         c.moveTo(10, 3.4); c.lineTo(16.2, 4.4);
         c.stroke();
 
-        // İfadeye göre gözler, kaşlar ve ağız
         c.fillStyle = '#1f1620';
         c.strokeStyle = '#1f1620';
         c.lineWidth = 1.8;
@@ -6986,30 +7304,21 @@
           c.fillStyle = '#fff';
           c.beginPath(); c.arc(-5.2, -3.3, 0.85, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(4.0, -3.3, 0.85, 0, Math.PI * 2); c.fill();
-          // Gülen ağız + dil
           c.fillStyle = '#c92a2a';
-          c.beginPath();
-          c.arc(0, 3.4, 4.6, 0.1 * Math.PI, 0.9 * Math.PI);
-          c.closePath();
-          c.fill();
-          c.stroke();
+          c.beginPath(); c.arc(0, 3.4, 4.6, 0.1 * Math.PI, 0.9 * Math.PI); c.closePath(); c.fill(); c.stroke();
         } else if (emojiId === 'sad') {
-          // Üzgün kaşlar
           c.lineWidth = 1.3;
           c.beginPath();
           c.moveTo(-7.2, -5.2); c.lineTo(-2.8, -6.5);
           c.moveTo(7.2, -5.2); c.lineTo(2.8, -6.5);
           c.stroke();
-          // Gözler
           c.beginPath(); c.arc(-4.5, -2.2, 2.0, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(4.5, -2.2, 2.0, 0, Math.PI * 2); c.fill();
           c.fillStyle = '#fff';
           c.beginPath(); c.arc(-5.0, -2.8, 0.75, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(4.0, -2.8, 0.75, 0, Math.PI * 2); c.fill();
-          // Üzgün ağız
           c.lineWidth = 1.7;
           c.beginPath(); c.arc(0, 9.2, 4.8, 1.2 * Math.PI, 1.8 * Math.PI); c.stroke();
-          // Gözyaşı damlası
           c.fillStyle = '#339af0';
           c.beginPath();
           c.moveTo(6.6, -0.5);
@@ -7017,7 +7326,6 @@
           c.quadraticCurveTo(4.6, 3.0, 6.6, -0.5);
           c.fill();
         } else if (emojiId === 'angry') {
-          // Çatık kaşlar
           c.lineWidth = 1.9;
           c.beginPath();
           c.moveTo(-7.8, -6.2); c.lineTo(-2.0, -3.4);
@@ -7028,53 +7336,44 @@
           c.fillStyle = '#fff';
           c.beginPath(); c.arc(-4.8, -2.2, 0.65, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(4.0, -2.2, 0.65, 0, Math.PI * 2); c.fill();
-          // Kızgın ağız
           c.lineWidth = 1.7;
           c.beginPath(); c.arc(0, 9.0, 4.6, 1.18 * Math.PI, 1.82 * Math.PI); c.stroke();
-          // Alın üstü küçük kızgınlık sembolü
           c.strokeStyle = '#c92a2a';
           c.lineWidth = 1.2;
           c.beginPath();
           c.moveTo(6.5, -9.2); c.lineTo(8.2, -7.8); c.lineTo(9.8, -9.2);
           c.stroke();
         } else if (emojiId === 'cool') {
-          // Güneş gözlüğü
           c.fillStyle = '#111827';
           c.strokeStyle = '#000';
           c.lineWidth = 1.1;
           c.beginPath(); safeRoundRect(c, -9.4, -5.8, 8.2, 5.6, 1.8); c.fill(); c.stroke();
           c.beginPath(); safeRoundRect(c, 1.2, -5.8, 8.2, 5.6, 1.8); c.fill(); c.stroke();
           c.fillRect(-1.3, -3.8, 2.6, 1.6);
-          // Cam parlaklık çizgileri
           c.strokeStyle = 'rgba(255,255,255,0.55)';
           c.lineWidth = 1.2;
           c.beginPath();
           c.moveTo(-7.6, -4.5); c.lineTo(-5.2, -1.6);
           c.moveTo(3.0, -4.5); c.lineTo(5.4, -1.6);
           c.stroke();
-          // Kendinden emin gülümseme
           c.strokeStyle = '#1f1620';
           c.lineWidth = 1.7;
           c.beginPath(); c.arc(0.8, 2.6, 4.6, 0.12 * Math.PI, 0.78 * Math.PI); c.stroke();
         } else if (emojiId === 'surprised') {
-          // Kalkık kaşlar
           c.lineWidth = 1.3;
           c.beginPath();
           c.arc(-4.6, -6.2, 2.6, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke();
           c.arc(4.6, -6.2, 2.6, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke();
-          // İri gözler
           c.beginPath(); c.arc(-4.6, -2.5, 2.4, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(4.6, -2.5, 2.4, 0, Math.PI * 2); c.fill();
           c.fillStyle = '#fff';
           c.beginPath(); c.arc(-5.3, -3.3, 0.9, 0, Math.PI * 2); c.fill();
           c.beginPath(); c.arc(3.9, -3.3, 0.9, 0, Math.PI * 2); c.fill();
-          // O şeklinde ağız
           c.fillStyle = '#c92a2a';
           c.strokeStyle = '#1f1620';
           c.lineWidth = 1.4;
           c.beginPath(); c.ellipse(0, 5.2, 2.9, 3.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
         } else if (emojiId === 'love') {
-          // Sol ve sağ kalp göz
           const drawHeart = function (hx, hy, s) {
             c.fillStyle = '#e03131';
             c.beginPath();
@@ -7085,13 +7384,11 @@
           };
           drawHeart(-4.8, -2.2, 2.9);
           drawHeart(4.8, -2.2, 2.9);
-          // Tatlı gülümseme
           c.strokeStyle = '#1f1620';
           c.lineWidth = 1.7;
           c.beginPath(); c.arc(0, 3.0, 4.4, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
         }
 
-        // Minik parlak fare burnu
         c.fillStyle = '#ff6b9d';
         c.beginPath(); c.ellipse(0, 1.3, 2.0, 1.5, 0, 0, Math.PI * 2); c.fill();
         c.fillStyle = 'rgba(255,255,255,0.75)';
@@ -7660,7 +7957,8 @@
           { id: 'pink_headphones', name: 'Pembe Kulaklık', price: 150 },
           { id: 'cem_karaca', name: 'Cem Karaca Şapkası', price: 200 },
           { id: 'jack_sparrow', name: 'Jack Sparrow', price: 250 },
-          { id: 'davy_jones', name: 'Davy Jones', price: 300 }
+          { id: 'davy_jones', name: 'Davy Jones', price: 300 },
+          { id: 'ataturk', name: 'Atatürk Şapkası', price: 1000 }
         ],
         lenses: [
           { id: 'none', name: 'Normal', price: 0, color: '#1f1620' },
@@ -7675,7 +7973,8 @@
           { id: 'saw', name: 'Testere', price: 180 },
           { id: 'cem_karaca', name: 'Cem Karaca', price: 200 },
           { id: 'spiderman', name: 'Spiderman', price: 220 },
-          { id: 'davy_jones', name: 'Davy Jones', price: 300 }
+          { id: 'davy_jones', name: 'Davy Jones', price: 300 },
+          { id: 'ataturk', name: 'Atatürk', price: 1000 }
         ],
         scarves: [
           { id: 'none', name: 'Yok', price: 0 },
@@ -9711,7 +10010,9 @@
               } else {
                 await remove(ref(rtdb, MUSIC_ROOM_PATH + '/music'));
               }
-            } catch (e) {}
+            } catch (e) {
+              if (musicEndedHandledKey === syncKey) musicEndedHandledKey = '';
+            }
           }, seatDelay);
         }
 
@@ -9839,6 +10140,13 @@
               nameEl.className = 'music-seat-name';
               nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
               card.appendChild(nameEl);
+
+              if (seatData.titleDisplay) {
+                const titleEl = document.createElement('div');
+                titleEl.className = 'music-seat-title' + (typeof window.getTitleTierClass === 'function' ? window.getTitleTierClass(seatData.titleTier || 'normal') : '');
+                titleEl.textContent = seatData.titleDisplay;
+                card.appendChild(titleEl);
+              }
             } else {
               const emptyText = document.createElement('div');
               emptyText.className = 'music-seat-empty-text';
@@ -9923,24 +10231,29 @@
                 '</div>' +
                 '</div>' +
                 '<a id="musicLiveWatchLink" href="' + watchUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:#f3e8ff;font-size:0.74rem;font-weight:800;text-decoration:none;flex-shrink:0;">YouTube\'da Aç ↗</a>' +
-                '<div id="musicYtPlayerHost" style="position:absolute;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;"></div>' +
+                '<div id="musicYtPlayerHost" style="position:absolute;right:0;bottom:0;width:200px;height:200px;opacity:0.001;pointer-events:none;overflow:hidden;"></div>' +
                 '</div>';
               if (videoId) {
                 const hostEl = document.getElementById('musicYtPlayerHost');
                 if (hostEl) {
                   loadYouTubeApi().then(() => {
                     if (lastSpotifyEmbedUrl !== syncKey || !hostEl.isConnected) return;
+                    const pVars = {
+                      autoplay: 1,
+                      controls: 0,
+                      rel: 0,
+                      playsinline: 1,
+                      enablejsapi: 1,
+                      start: elapsedSec > 0 ? elapsedSec : 0
+                    };
+                    if (window.location && window.location.origin && window.location.origin !== 'null') {
+                      pVars.origin = window.location.origin;
+                    }
                     const yt = new window.YT.Player(hostEl, {
                       videoId: videoId,
-                      width: '1',
-                      height: '1',
-                      playerVars: {
-                        autoplay: 1,
-                        controls: 0,
-                        rel: 0,
-                        playsinline: 1,
-                        start: elapsedSec > 0 ? elapsedSec : 0
-                      },
+                      width: '200',
+                      height: '200',
+                      playerVars: pVars,
                       events: {
                         onReady: () => {
                           if (lastSpotifyEmbedUrl !== syncKey) {
@@ -9957,6 +10270,7 @@
                         }
                       }
                     });
+                    musicYtInstance = yt;
                   });
                 }
               }
@@ -9970,6 +10284,16 @@
                 if (lbl) lbl.textContent = '● Canlı Ses Yayını · ' + lmm + ':' + lss;
                 const lnk = document.getElementById('musicLiveWatchLink');
                 if (lnk && watchBase) lnk.href = liveSec > 0 ? (watchBase + '&t=' + liveSec + 's') : watchBase;
+                if (musicYtInstance) {
+                  try {
+                    const pState = typeof musicYtInstance.getPlayerState === 'function' ? musicYtInstance.getPlayerState() : -1;
+                    const dur = typeof musicYtInstance.getDuration === 'function' ? (Number(musicYtInstance.getDuration()) || 0) : 0;
+                    const cur = typeof musicYtInstance.getCurrentTime === 'function' ? (Number(musicYtInstance.getCurrentTime()) || 0) : 0;
+                    if (pState === 0 || (dur > 1 && (cur >= dur - 0.8 || liveSec >= Math.ceil(dur) + 1))) {
+                      handleMusicTrackEnded(syncKey, baseEmbedUrl, startedAt);
+                    }
+                  } catch (e) {}
+                }
               }, 1000);
             }
           } else {
@@ -10094,9 +10418,14 @@
             }
             mySeatIndex = freeIdx;
             const mySeatRef = ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex);
+            const seatTitle = typeof window.getCurrentTitleInfo === 'function'
+              ? window.getCurrentTitleInfo('souris')
+              : { display: '<Minik Fare>', tier: 'normal' };
             const seatPayload = {
               uid: currentUser.uid,
               name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              titleDisplay: seatTitle.display,
+              titleTier: seatTitle.tier,
               cosmetics: {
                 fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
                 hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
@@ -10767,6 +11096,13 @@
             nameEl.className = 'music-seat-name';
             nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
             card.appendChild(nameEl);
+
+            if (seatData.titleDisplay) {
+              const titleEl = document.createElement('div');
+              titleEl.className = 'music-seat-title' + (typeof window.getTitleTierClass === 'function' ? window.getTitleTierClass(seatData.titleTier || 'normal') : '');
+              titleEl.textContent = seatData.titleDisplay;
+              card.appendChild(titleEl);
+            }
           } else {
             const emptyText = document.createElement('div');
             emptyText.className = 'music-seat-empty-text';
@@ -11067,9 +11403,14 @@
             }
 
             myCinemaSeatIndex = freeIdx;
+            const cinemaTitle = typeof window.getCurrentTitleInfo === 'function'
+              ? window.getCurrentTitleInfo('souris')
+              : { display: '<Minik Fare>', tier: 'normal' };
             const seatPayload = {
               uid: currentUser.uid,
               name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              titleDisplay: cinemaTitle.display,
+              titleTier: cinemaTitle.tier,
               cosmetics: {
                 fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
                 hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
@@ -11407,6 +11748,13 @@
               nameEl.className = 'music-seat-name';
               nameEl.textContent = (seatData.name || 'Oyuncu') + (isMe ? ' (Sen)' : '');
               card.appendChild(nameEl);
+
+              if (seatData.titleDisplay) {
+                const titleEl = document.createElement('div');
+                titleEl.className = 'music-seat-title' + (typeof window.getTitleTierClass === 'function' ? window.getTitleTierClass(seatData.titleTier || 'normal') : '');
+                titleEl.textContent = seatData.titleDisplay;
+                card.appendChild(titleEl);
+              }
             } else {
               const emptyText = document.createElement('div');
               emptyText.className = 'music-seat-empty-text';
@@ -11789,18 +12137,30 @@
             isUnoHost = hostUid === currentUser.uid;
 
             if (createAsHost) {
-              await set(ref(rtdb, UNO_ROOM_PATH), {
+              const roomData = {
                 hostUid: currentUser.uid,
                 roomClosed: false,
                 createdAt: Date.now()
-              });
+              };
+              try {
+                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
+              } catch (writeErr) {
+                if (!isPermDeniedErr(writeErr) || UNO_ROOM_PATH.indexOf('uno_rooms/') !== 0) throw writeErr;
+                UNO_ROOM_PATH = 'vs_rooms/uno_' + cleanCode;
+                await set(ref(rtdb, UNO_ROOM_PATH), roomData);
+              }
             } else if (!roomVal.hostUid) {
               await update(ref(rtdb, UNO_ROOM_PATH), { hostUid: currentUser.uid, roomClosed: false });
             }
 
+            const unoTitle = typeof window.getCurrentTitleInfo === 'function'
+              ? window.getCurrentTitleInfo('souris')
+              : { display: '<Minik Fare>', tier: 'normal' };
             const seatPayload = {
               uid: currentUser.uid,
               name: window.SaveManager ? window.SaveManager.getSourisName() : 'Oyuncu',
+              titleDisplay: unoTitle.display,
+              titleTier: unoTitle.tier,
               cosmetics: {
                 fur: window.SaveManager ? window.SaveManager.getSourisFur() : 'brown',
                 hat: window.SaveManager ? window.SaveManager.getSourisHat() : 'none',
