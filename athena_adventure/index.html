@@ -2151,6 +2151,16 @@
       color: rgba(203, 213, 225, 0.55);
       margin-bottom: 18px;
     }
+    .seat-emoji-canvas {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 64px;
+      height: 64px;
+      pointer-events: none;
+      z-index: 6;
+    }
     .music-spotify-box {
       background: rgba(0, 0, 0, 0.34);
       border: 1.5px solid rgba(29, 185, 84, 0.45);
@@ -7346,162 +7356,358 @@
         const alpha = age > 1.5 ? clamp(1 - (age - 1.5) / 0.5, 0, 1) : 1;
         const popScale = age < 0.18 ? (0.62 + (age / 0.18) * 0.48) : (age < 0.28 ? (1.1 - ((age - 0.18) / 0.1) * 0.1) : 1);
 
+        // Eski emoji kimlikleriyle geriye dönük uyumluluk
+        const id = emojiId === 'happy' ? 'smile'
+          : (emojiId === 'surprised' ? 'shock'
+          : (emojiId === 'love' ? 'shy' : emojiId));
+
+        // 1'den 0'a kadar her ifadeye özgü kürk/yüz renk paleti
+        const palettes = {
+          smile:   { top: '#d8ab7c', bot: '#9e6b43', earOut: '#b88356', earIn: '#f3d5b5', stroke: '#3d2514' }, // 1 - Kahverengi Gülümseyen
+          sad:     { top: '#e2f4ff', bot: '#92c9ec', earOut: '#b5dcf5', earIn: '#e6f5ff', stroke: '#24455e' }, // 2 - Mavi Üzgün
+          tongue:  { top: '#ffd9e4', bot: '#e89ab2', earOut: '#f0b2c5', earIn: '#ffeef3', stroke: '#4d2332' }, // 3 - Pembe Dil Çıkaran
+          angry:   { top: '#ff9696', bot: '#d94848', earOut: '#e86666', earIn: '#ffc9c9', stroke: '#4a1212' }, // 4 - Kırmızı Sinirli
+          laugh:   { top: '#ffd29d', bot: '#e38c46', earOut: '#f0a868', earIn: '#ffebd2', stroke: '#4d280d' }, // 5 - Turuncu Kahkaha
+          cool:    { top: '#ffffff', bot: '#dfe6ee', earOut: '#eef2f6', earIn: '#f8d7df', stroke: '#232a34' }, // 6 - Beyaz Gözlüklü
+          shy:     { top: '#fff1e3', bot: '#ecc6a8', earOut: '#f2d3ba', earIn: '#ffd6e0', stroke: '#4a2e1e' }, // 7 - Krem Utangaç
+          sweat:   { top: '#e6dfd5', bot: '#b5aba0', earOut: '#ccc3b8', earIn: '#efe8df', stroke: '#3b352f' }, // 8 - Bej/Gri Terleyen
+          eyeroll: { top: '#e9e1ff', bot: '#b7a6e0', earOut: '#cbbef0', earIn: '#f3eeff', stroke: '#352854' }, // 9 - Lila Göz Deviren
+          shock:   { top: '#dfe3e8', bot: '#9aa3ad', earOut: '#b8c0c9', earIn: '#e9edf2', stroke: '#252a30' }  // 0 - Gri Şok / Çığlık
+        };
+        const pal = palettes[id] || palettes.smile;
+
         c.save();
         c.globalAlpha = alpha;
         c.translate(x, floatY);
         c.scale(popScale, popScale);
-        c.shadowColor = 'rgba(0, 0, 0, 0.28)';
+        c.shadowColor = 'rgba(0, 0, 0, 0.34)';
         c.shadowBlur = 7;
         c.shadowOffsetY = 2;
 
-        const faceTop = emojiId === 'angry' ? '#ffb3b3'
-          : (emojiId === 'sad' ? '#d0ebff'
-          : (emojiId === 'love' ? '#ffdeeb'
-          : '#fff3bf'));
-        const faceBot = emojiId === 'angry' ? '#fa5252'
-          : (emojiId === 'sad' ? '#74c0fc'
-          : (emojiId === 'love' ? '#f783ac'
-          : '#fcc419'));
+        // Yuvarlak, dolgun ve faremsi kulaklar
+        const drawEar = function (side) {
+          c.save();
+          c.scale(side, 1);
+          c.translate(10.0, -9.6);
+          c.rotate(0.36);
 
-        c.fillStyle = faceTop;
-        c.strokeStyle = '#5c3b1e';
-        c.lineWidth = 1.6;
-        c.beginPath(); c.arc(-10, -11, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.beginPath(); c.arc(10, -11, 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Dış yuvarlak fare kulağı
+          const earGrad = c.createRadialGradient(-1.2, -1.8, 1.2, 0, 0, 8.2);
+          earGrad.addColorStop(0, pal.top);
+          earGrad.addColorStop(1, pal.earOut);
+          c.fillStyle = earGrad;
+          c.strokeStyle = pal.stroke;
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.ellipse(0, 0, 6.9, 7.3, 0, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
 
-        c.shadowColor = 'transparent';
-        c.fillStyle = '#ffa8c5';
-        c.beginPath(); c.arc(-10, -11, 3.6, 0, Math.PI * 2); c.fill();
-        c.beginPath(); c.arc(10, -11, 3.6, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.5)';
-        c.beginPath(); c.arc(-11.2, -12.3, 1.3, 0, Math.PI * 2); c.fill();
-        c.beginPath(); c.arc(8.8, -12.3, 1.3, 0, Math.PI * 2); c.fill();
+          // İç kulak oyuğu ve yumuşak gölge
+          c.shadowColor = 'transparent';
+          c.fillStyle = pal.earIn;
+          c.beginPath();
+          c.ellipse(-0.3, 0.4, 4.2, 4.6, 0, 0, Math.PI * 2);
+          c.fill();
 
-        const faceGrad = c.createRadialGradient(-3, -5, 2, 0, 1, 15.5);
-        faceGrad.addColorStop(0, faceTop);
-        faceGrad.addColorStop(1, faceBot);
+          c.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+          c.lineWidth = 1.0;
+          c.beginPath();
+          c.arc(-0.3, 0.5, 3.6, Math.PI * 0.85, Math.PI * 1.95);
+          c.stroke();
+          c.restore();
+        };
+        drawEar(-1);
+        drawEar(1);
+
+        // Ana fare yüzü (hafif uzun oval + 3D parlama gölgesi)
+        const faceGrad = c.createRadialGradient(-2.8, -5.5, 2, 0, 1.5, 16.5);
+        faceGrad.addColorStop(0, pal.top);
+        faceGrad.addColorStop(1, pal.bot);
         c.fillStyle = faceGrad;
-        c.strokeStyle = '#4a2f16';
-        c.lineWidth = 1.9;
-        c.beginPath(); c.ellipse(0, 0, 14, 12.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        c.fillStyle = 'rgba(255, 255, 255, 0.38)';
-        c.beginPath(); c.ellipse(-3.5, -7.2, 5.5, 2.5, -0.22, 0, Math.PI * 2); c.fill();
-
-        c.fillStyle = emojiId === 'angry' ? 'rgba(201, 42, 42, 0.45)' : 'rgba(255, 107, 157, 0.45)';
-        c.beginPath(); c.ellipse(-7.8, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2); c.fill();
-        c.beginPath(); c.ellipse(7.8, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2); c.fill();
-
-        c.strokeStyle = 'rgba(74, 47, 22, 0.65)';
-        c.lineWidth = 1.1;
-        c.lineCap = 'round';
+        c.strokeStyle = pal.stroke;
+        c.lineWidth = 2.0;
         c.beginPath();
-        c.moveTo(-10, 1.2); c.lineTo(-16.5, -0.2);
-        c.moveTo(-10, 3.4); c.lineTo(-16.2, 4.4);
-        c.moveTo(10, 1.2); c.lineTo(16.5, -0.2);
-        c.moveTo(10, 3.4); c.lineTo(16.2, 4.4);
+        c.ellipse(0, 1.2, 11.2, 13.4, 0, 0, Math.PI * 2);
+        c.fill();
         c.stroke();
 
-        c.fillStyle = '#1f1620';
-        c.strokeStyle = '#1f1620';
-        c.lineWidth = 1.8;
-        c.lineCap = 'round';
+        // Alın üstü yumuşak ışık vurgusu
+        c.shadowColor = 'transparent';
+        c.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        c.beginPath();
+        c.ellipse(-2.6, -6.6, 4.4, 2.1, -0.25, 0, Math.PI * 2);
+        c.fill();
 
-        if (emojiId === 'happy') {
-          c.beginPath(); c.arc(-4.6, -2.5, 2.2, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.6, -2.5, 2.2, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#fff';
-          c.beginPath(); c.arc(-5.2, -3.3, 0.85, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.0, -3.3, 0.85, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#c92a2a';
-          c.beginPath(); c.arc(0, 3.4, 4.6, 0.1 * Math.PI, 0.9 * Math.PI); c.closePath(); c.fill(); c.stroke();
-        } else if (emojiId === 'sad') {
-          c.lineWidth = 1.3;
-          c.beginPath();
-          c.moveTo(-7.2, -5.2); c.lineTo(-2.8, -6.5);
-          c.moveTo(7.2, -5.2); c.lineTo(2.8, -6.5);
-          c.stroke();
-          c.beginPath(); c.arc(-4.5, -2.2, 2.0, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.5, -2.2, 2.0, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#fff';
-          c.beginPath(); c.arc(-5.0, -2.8, 0.75, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.0, -2.8, 0.75, 0, Math.PI * 2); c.fill();
-          c.lineWidth = 1.7;
-          c.beginPath(); c.arc(0, 9.2, 4.8, 1.2 * Math.PI, 1.8 * Math.PI); c.stroke();
-          c.fillStyle = '#339af0';
-          c.beginPath();
-          c.moveTo(6.6, -0.5);
-          c.quadraticCurveTo(8.6, 3.0, 6.6, 4.4);
-          c.quadraticCurveTo(4.6, 3.0, 6.6, -0.5);
-          c.fill();
-        } else if (emojiId === 'angry') {
+        // İfadeye özel detaylı yüz çizimleri (1'den 0'a)
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        if (id === 'smile') {
+          // 1: Klasik gülümseyen kahverengi fare
+          c.fillStyle = '#23160d';
+          c.beginPath(); c.ellipse(-3.6, -2.6, 1.55, 2.7, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.6, -2.6, 1.55, 2.7, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-4.1, -3.7, 0.65, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.1, -3.7, 0.65, 0, Math.PI * 2); c.fill();
+          c.fillStyle = 'rgba(255, 130, 150, 0.34)';
+          c.beginPath(); c.ellipse(-6.8, 1.4, 2.2, 1.3, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(6.8, 1.4, 2.2, 1.3, 0, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#23160d';
           c.lineWidth = 1.9;
           c.beginPath();
-          c.moveTo(-7.8, -6.2); c.lineTo(-2.0, -3.4);
-          c.moveTo(7.8, -6.2); c.lineTo(2.0, -3.4);
+          c.arc(0, 2.4, 5.2, 0.15 * Math.PI, 0.85 * Math.PI);
           c.stroke();
-          c.beginPath(); c.arc(-4.4, -1.6, 1.9, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.4, -1.6, 1.9, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#fff';
-          c.beginPath(); c.arc(-4.8, -2.2, 0.65, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.0, -2.2, 0.65, 0, Math.PI * 2); c.fill();
-          c.lineWidth = 1.7;
-          c.beginPath(); c.arc(0, 9.0, 4.6, 1.18 * Math.PI, 1.82 * Math.PI); c.stroke();
-          c.strokeStyle = '#c92a2a';
-          c.lineWidth = 1.2;
+        } else if (id === 'sad') {
+          // 2: Açık mavi üzgün / ağlayan fare
+          c.strokeStyle = '#1b354a';
+          c.lineWidth = 1.45;
           c.beginPath();
-          c.moveTo(6.5, -9.2); c.lineTo(8.2, -7.8); c.lineTo(9.8, -9.2);
+          c.moveTo(-6.6, -4.6); c.lineTo(-2.2, -6.4);
+          c.moveTo(6.6, -4.6); c.lineTo(2.2, -6.4);
           c.stroke();
-        } else if (emojiId === 'cool') {
+          c.fillStyle = '#1b354a';
+          c.beginPath(); c.ellipse(-3.7, -2.1, 1.45, 2.2, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.7, -2.1, 1.45, 2.2, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-4.1, -2.9, 0.6, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.3, -2.9, 0.6, 0, Math.PI * 2); c.fill();
+          // Gözyaşı damlası
+          c.fillStyle = '#38bdf8';
+          c.strokeStyle = '#0369a1';
+          c.lineWidth = 0.85;
+          c.beginPath();
+          c.moveTo(-5.6, 0.2);
+          c.quadraticCurveTo(-7.6, 3.6, -5.6, 5.0);
+          c.quadraticCurveTo(-3.6, 3.6, -5.6, 0.2);
+          c.fill();
+          c.stroke();
+          // Üzgün ağız
+          c.strokeStyle = '#1b354a';
+          c.lineWidth = 1.9;
+          c.beginPath();
+          c.arc(0, 9.6, 4.9, 1.18 * Math.PI, 1.82 * Math.PI);
+          c.stroke();
+        } else if (id === 'tongue') {
+          // 3: Pembe dil çıkaran şımarık fare
+          c.fillStyle = '#2d141e';
+          c.beginPath(); c.ellipse(-3.6, -2.6, 1.5, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.6, -2.6, 1.5, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-4.0, -3.5, 0.6, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.2, -3.5, 0.6, 0, Math.PI * 2); c.fill();
+          // Gülümseme ve dışarı çıkan kırmızı dil
+          c.strokeStyle = '#2d141e';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.moveTo(-4.8, 3.6);
+          c.quadraticCurveTo(0, 7.6, 5.2, 2.8);
+          c.stroke();
+          c.fillStyle = '#f03e5a';
+          c.strokeStyle = '#7a1026';
+          c.lineWidth = 1.25;
+          c.beginPath();
+          c.moveTo(0.2, 5.4);
+          c.quadraticCurveTo(3.2, 11.4, 5.6, 8.6);
+          c.quadraticCurveTo(6.6, 6.2, 4.0, 3.8);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.strokeStyle = '#9b1c31';
+          c.lineWidth = 0.85;
+          c.beginPath(); c.moveTo(2.4, 5.2); c.lineTo(3.8, 7.8); c.stroke();
+        } else if (id === 'angry') {
+          // 4: Kırmızı sinirli fare
+          c.strokeStyle = '#330808';
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.moveTo(-6.8, -5.6); c.lineTo(-1.6, -2.6);
+          c.moveTo(6.8, -5.6); c.lineTo(1.6, -2.6);
+          c.stroke();
+          c.fillStyle = '#2b0606';
+          c.beginPath(); c.arc(-3.6, -1.6, 1.75, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.6, -1.6, 1.75, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffe3e3';
+          c.beginPath(); c.arc(-4.0, -2.1, 0.55, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.2, -2.1, 0.55, 0, Math.PI * 2); c.fill();
+          // Öfkeli ağız
+          c.strokeStyle = '#330808';
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.moveTo(-4.8, 7.6);
+          c.quadraticCurveTo(0, 3.4, 4.8, 7.6);
+          c.stroke();
+          // Alında küçük kızgınlık işareti
+          c.strokeStyle = '#ffe066';
+          c.lineWidth = 1.15;
+          c.beginPath();
+          c.moveTo(4.2, -9.2); c.lineTo(5.6, -7.8); c.lineTo(7.0, -9.2);
+          c.stroke();
+        } else if (id === 'laugh') {
+          // 5: Turuncu kocaman kahkaha atan fare
+          c.fillStyle = '#2e1606';
+          c.beginPath(); c.ellipse(-3.6, -3.4, 1.5, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.6, -3.4, 1.5, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-4.0, -4.3, 0.6, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.2, -4.3, 0.6, 0, Math.PI * 2); c.fill();
+          // Açık gülüş, beyaz üst dişler ve kırmızı dil
+          c.fillStyle = '#3b1010';
+          c.strokeStyle = '#2e1606';
+          c.lineWidth = 1.65;
+          c.beginPath();
+          c.moveTo(-6.4, 1.4);
+          c.lineTo(6.4, 1.4);
+          c.bezierCurveTo(6.6, 10.6, -6.6, 10.6, -6.4, 1.4);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          // Beyaz üst diş bandı
+          c.fillStyle = '#ffffff';
+          c.fillRect(-5.4, 2.1, 10.8, 2.4);
+          // Alt dil
+          c.fillStyle = '#ff6b6b';
+          c.beginPath();
+          c.ellipse(0, 7.6, 3.4, 1.9, 0, 0, Math.PI * 2);
+          c.fill();
+        } else if (id === 'cool') {
+          // 6: Beyaz havalı güneş gözlüklü ve dişli sırıtan fare
           c.fillStyle = '#111827';
-          c.strokeStyle = '#000';
-          c.lineWidth = 1.1;
-          c.beginPath(); safeRoundRect(c, -9.4, -5.8, 8.2, 5.6, 1.8); c.fill(); c.stroke();
-          c.beginPath(); safeRoundRect(c, 1.2, -5.8, 8.2, 5.6, 1.8); c.fill(); c.stroke();
-          c.fillRect(-1.3, -3.8, 2.6, 1.6);
-          c.strokeStyle = 'rgba(255,255,255,0.55)';
+          c.strokeStyle = '#000000';
           c.lineWidth = 1.2;
+          c.beginPath(); safeRoundRect(c, -8.8, -5.6, 7.6, 5.6, 2.1); c.fill(); c.stroke();
+          c.beginPath(); safeRoundRect(c, 1.2, -5.6, 7.6, 5.6, 2.1); c.fill(); c.stroke();
+          c.fillRect(-1.4, -3.6, 2.8, 1.6);
+          // Cam parlamaları
+          c.strokeStyle = 'rgba(255,255,255,0.72)';
+          c.lineWidth = 1.25;
           c.beginPath();
-          c.moveTo(-7.6, -4.5); c.lineTo(-5.2, -1.6);
-          c.moveTo(3.0, -4.5); c.lineTo(5.4, -1.6);
+          c.moveTo(-7.1, -4.3); c.lineTo(-4.6, -1.4);
+          c.moveTo(2.9, -4.3); c.lineTo(5.4, -1.4);
           c.stroke();
-          c.strokeStyle = '#1f1620';
-          c.lineWidth = 1.7;
-          c.beginPath(); c.arc(0.8, 2.6, 4.6, 0.12 * Math.PI, 0.78 * Math.PI); c.stroke();
-        } else if (emojiId === 'surprised') {
-          c.lineWidth = 1.3;
+          // Geniş beyaz dişli sırıtış
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = '#1f2937';
+          c.lineWidth = 1.5;
           c.beginPath();
-          c.arc(-4.6, -6.2, 2.6, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke();
-          c.arc(4.6, -6.2, 2.6, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke();
-          c.beginPath(); c.arc(-4.6, -2.5, 2.4, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(4.6, -2.5, 2.4, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#fff';
-          c.beginPath(); c.arc(-5.3, -3.3, 0.9, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(3.9, -3.3, 0.9, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#c92a2a';
-          c.strokeStyle = '#1f1620';
+          c.moveTo(-6.0, 2.8);
+          c.lineTo(6.0, 2.8);
+          c.quadraticCurveTo(5.2, 9.2, 0, 9.2);
+          c.quadraticCurveTo(-5.2, 9.2, -6.0, 2.8);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.strokeStyle = '#64748b';
+          c.lineWidth = 0.9;
+          c.beginPath();
+          c.moveTo(-2.2, 3.1); c.lineTo(-2.2, 8.4);
+          c.moveTo(2.2, 3.1); c.lineTo(2.2, 8.4);
+          c.stroke();
+        } else if (id === 'shy') {
+          // 7: Krem / utangaç kızarmış fare
+          c.fillStyle = '#2d1c14';
+          c.beginPath(); c.ellipse(-3.5, -2.5, 1.45, 2.4, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(3.5, -2.5, 1.45, 2.4, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-3.9, -3.4, 0.6, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(3.1, -3.4, 0.6, 0, Math.PI * 2); c.fill();
+          // Belirgin kızarmış yanaklar
+          c.fillStyle = 'rgba(255, 82, 118, 0.68)';
+          c.beginPath(); c.ellipse(-6.2, 2.2, 3.0, 1.9, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(6.2, 2.2, 3.0, 1.9, 0, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = 'rgba(180, 30, 60, 0.55)';
+          c.lineWidth = 0.8;
+          c.beginPath();
+          c.moveTo(-7.2, 2.6); c.lineTo(-6.0, 1.4);
+          c.moveTo(-5.6, 2.8); c.lineTo(-4.4, 1.6);
+          c.moveTo(4.8, 2.6); c.lineTo(6.0, 1.4);
+          c.moveTo(6.4, 2.8); c.lineTo(7.6, 1.6);
+          c.stroke();
+          // Mahcup küçük yan gülümseme
+          c.strokeStyle = '#3b2016';
+          c.lineWidth = 1.75;
+          c.beginPath();
+          c.moveTo(-1.2, 6.2);
+          c.quadraticCurveTo(1.8, 7.6, 3.8, 4.6);
+          c.stroke();
+        } else if (id === 'sweat') {
+          // 8: Bej/gri kapalı mutlu gözlü terleyen fare
+          c.strokeStyle = '#2c2620';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.moveTo(-6.2, -1.2); c.quadraticCurveTo(-3.8, -5.2, -1.4, -1.2);
+          c.moveTo(1.4, -1.2); c.quadraticCurveTo(3.8, -5.2, 6.2, -1.2);
+          c.stroke();
+          // Mahcup yan gülümseme
+          c.beginPath();
+          c.moveTo(-1.4, 6.2);
+          c.quadraticCurveTo(2.4, 7.4, 4.6, 4.2);
+          c.stroke();
+          // Sol tarafta büyük parlak mavi ter damlası
+          c.fillStyle = '#74c0fc';
+          c.strokeStyle = '#1971c2';
+          c.lineWidth = 1.25;
+          c.beginPath();
+          c.moveTo(-9.2, -2.6);
+          c.quadraticCurveTo(-12.6, 2.8, -9.2, 5.2);
+          c.quadraticCurveTo(-5.8, 2.8, -9.2, -2.6);
+          c.fill();
+          c.stroke();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(-9.8, 1.6, 0.9, 0, Math.PI * 2); c.fill();
+        } else if (id === 'eyeroll') {
+          // 9: Açık mor / lila gözlerini deviren fare
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = '#2d204a';
           c.lineWidth = 1.4;
-          c.beginPath(); c.ellipse(0, 5.2, 2.9, 3.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-        } else if (emojiId === 'love') {
-          const drawHeart = function (hx, hy, s) {
-            c.fillStyle = '#e03131';
-            c.beginPath();
-            c.moveTo(hx, hy + s * 0.9);
-            c.bezierCurveTo(hx - s * 1.4, hy, hx - s * 1.4, hy - s * 1.2, hx, hy - s * 0.35);
-            c.bezierCurveTo(hx + s * 1.4, hy - s * 1.2, hx + s * 1.4, hy, hx, hy + s * 0.9);
-            c.fill();
-          };
-          drawHeart(-4.8, -2.2, 2.9);
-          drawHeart(4.8, -2.2, 2.9);
-          c.strokeStyle = '#1f1620';
+          c.beginPath(); c.ellipse(-4.0, -1.8, 3.0, 3.9, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.beginPath(); c.ellipse(4.0, -1.8, 3.0, 3.9, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Yukarı-sağa devrilmiş göz bebekleri
+          c.fillStyle = '#1b1230';
+          c.beginPath(); c.arc(-3.0, -4.0, 1.35, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(5.0, -4.0, 1.35, 0, Math.PI * 2); c.fill();
+          // Küçük şaşkın/umursamaz ağız
+          c.strokeStyle = '#2d204a';
           c.lineWidth = 1.7;
-          c.beginPath(); c.arc(0, 3.0, 4.4, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+          c.beginPath();
+          c.moveTo(-1.8, 6.0);
+          c.quadraticCurveTo(0.4, 7.6, 2.6, 5.4);
+          c.stroke();
+        } else if (id === 'shock') {
+          // 0: Gri korkmuş / çığlık atan fare
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = '#1f2429';
+          c.lineWidth = 1.45;
+          c.beginPath(); c.ellipse(-4.0, -2.6, 3.2, 4.1, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.beginPath(); c.ellipse(4.0, -2.6, 3.2, 4.1, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          // Küçük korkmuş göz bebekleri
+          c.fillStyle = '#111827';
+          c.beginPath(); c.arc(-4.0, -2.4, 1.0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(4.0, -2.4, 1.0, 0, Math.PI * 2); c.fill();
+          // Kocaman çığlık atan ağız
+          c.fillStyle = '#2b090c';
+          c.strokeStyle = '#111827';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.ellipse(0, 7.0, 4.1, 5.4, 0, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          c.fillStyle = '#d93848';
+          c.beginPath();
+          c.ellipse(0, 9.2, 2.5, 2.1, 0, 0, Math.PI * 2);
+          c.fill();
+          // Yanda korku ter damlası
+          c.fillStyle = '#74c0fc';
+          c.strokeStyle = '#1971c2';
+          c.lineWidth = 1.1;
+          c.beginPath();
+          c.moveTo(-9.4, -0.5);
+          c.quadraticCurveTo(-12.2, 4.0, -9.4, 6.0);
+          c.quadraticCurveTo(-6.6, 4.0, -9.4, -0.5);
+          c.fill();
+          c.stroke();
         }
-
-        c.fillStyle = '#ff6b9d';
-        c.beginPath(); c.ellipse(0, 1.3, 2.0, 1.5, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.75)';
-        c.beginPath(); c.arc(-0.6, 0.8, 0.6, 0, Math.PI * 2); c.fill();
 
         c.restore();
       }
@@ -7931,6 +8137,20 @@
           const py = 68 - Math.abs(Math.sin(state.time * 3.8 + i * 0.9)) * 4.5;
           const tilt = Math.sin(state.time * 3.8 + i * 0.9) * 0.045;
           drawMouseCharacter(cctx, 'souris', 54, py, 0.96, 0, tilt, true, cv._animCos);
+        }
+        const emojiCanvases = modalEl.querySelectorAll('canvas.seat-emoji-canvas');
+        const nowMs = Date.now();
+        for (let i = 0; i < emojiCanvases.length; i++) {
+          const ecv = emojiCanvases[i];
+          const ectx = ecv ? ecv.getContext('2d') : null;
+          if (!ectx) continue;
+          ectx.clearRect(0, 0, ecv.width, ecv.height);
+          const tr = ecv._emojiTrack;
+          if (!tr || !tr.id || !tr.localStart) continue;
+          const age = (nowMs - tr.localStart) / 1000;
+          if (age >= 0 && age < 2.2) {
+            drawMouseEmoji(ectx, tr.id, age, 32, 42);
+          }
         }
       }
 
@@ -8750,14 +8970,24 @@
           } else if (e.code === 'Escape' || e.code === 'KeyP') {
             if (state.mode === 'playing') { state.mode = 'paused'; syncOverlays(); }
             else if (state.mode === 'paused') { state.mode = 'playing'; syncOverlays(); }
-          } else if (state.mode === 'playing') {
-            const emojiMap = { Digit1: 'happy', Digit2: 'sad', Digit3: 'angry', Digit4: 'cool', Digit5: 'surprised', Digit6: 'love' };
-            if (emojiMap[e.code]) {
-              state.activeEmoji = emojiMap[e.code];
-              state.emojiTimer = 2.0;
-              state.emojiAt = Date.now();
-              if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
-                window.VsManager.sendImmediateState(true);
+          } else {
+            const emojiMap = {
+              Digit1: 'smile', Digit2: 'sad', Digit3: 'tongue', Digit4: 'angry', Digit5: 'laugh',
+              Digit6: 'cool', Digit7: 'shy', Digit8: 'sweat', Digit9: 'eyeroll', Digit0: 'shock',
+              Numpad1: 'smile', Numpad2: 'sad', Numpad3: 'tongue', Numpad4: 'angry', Numpad5: 'laugh',
+              Numpad6: 'cool', Numpad7: 'shy', Numpad8: 'sweat', Numpad9: 'eyeroll', Numpad0: 'shock'
+            };
+            const mappedEmoji = emojiMap[e.code];
+            if (mappedEmoji) {
+              if (state.mode === 'playing') {
+                state.activeEmoji = mappedEmoji;
+                state.emojiTimer = 2.0;
+                state.emojiAt = Date.now();
+                if (window.VsManager && window.VsManager.active && window.VsManager.roomCode) {
+                  window.VsManager.sendImmediateState(true);
+                }
+              } else if (typeof window._sendActiveRoomEmoji === 'function') {
+                window._sendActiveRoomEmoji(mappedEmoji);
               }
             }
           }
@@ -10344,6 +10574,74 @@
         let musicElapsedTimer = null;
         let musicYtInstance = null;
         let musicEndedHandledKey = '';
+        const roomSeatEmojiTracks = {};
+
+        function attachSeatEmojiOverlay(card, roomKey, seatIdx, seatData) {
+          if (!card || !seatData || !seatData.uid) return;
+          const trackKey = roomKey + '_' + seatIdx + '_' + seatData.uid;
+          const incomingAt = Number(seatData.emojiAt) || 0;
+          const incomingId = seatData.emoji ? String(seatData.emoji) : '';
+          let tr = roomSeatEmojiTracks[trackKey];
+
+          if (incomingId && incomingAt > 0) {
+            if (!tr || tr.lastAt !== incomingAt) {
+              const driftMs = Math.abs(getSyncedNow() - incomingAt);
+              if (driftMs < 5000) {
+                tr = { id: incomingId, lastAt: incomingAt, localStart: Date.now() };
+                roomSeatEmojiTracks[trackKey] = tr;
+              } else {
+                tr = { id: '', lastAt: incomingAt, localStart: 0 };
+                roomSeatEmojiTracks[trackKey] = tr;
+              }
+            }
+          }
+
+          if (tr && tr.id && tr.localStart && (Date.now() - tr.localStart) < 2200) {
+            const ecv = document.createElement('canvas');
+            ecv.className = 'seat-emoji-canvas';
+            ecv.width = 64;
+            ecv.height = 64;
+            ecv._emojiTrack = tr;
+            card.appendChild(ecv);
+          }
+        }
+
+        function sendRoomEmoji(roomType, emojiId) {
+          if (!currentUser || !emojiId) return;
+          const now = getSyncedNow();
+          if (roomType === 'music' && activeMusicRoomCode && mySeatIndex >= 0) {
+            const trackKey = 'music_' + activeMusicRoomCode + '_' + mySeatIndex + '_' + currentUser.uid;
+            roomSeatEmojiTracks[trackKey] = { id: emojiId, lastAt: now, localStart: Date.now() };
+            update(ref(rtdb, MUSIC_ROOM_PATH + '/seats/seat_' + mySeatIndex), {
+              emoji: emojiId,
+              emojiAt: now
+            }).catch(() => {});
+          } else if (roomType === 'cinema' && activeCinemaRoomCode && myCinemaSeatIndex >= 0) {
+            const trackKey = 'cinema_' + activeCinemaRoomCode + '_' + myCinemaSeatIndex + '_' + currentUser.uid;
+            roomSeatEmojiTracks[trackKey] = { id: emojiId, lastAt: now, localStart: Date.now() };
+            update(ref(rtdb, CINEMA_ROOM_PATH + '/seats/seat_' + myCinemaSeatIndex), {
+              emoji: emojiId,
+              emojiAt: now
+            }).catch(() => {});
+          } else if (roomType === 'uno' && activeUnoRoomCode && myUnoSeatIndex >= 0) {
+            const trackKey = 'uno_' + activeUnoRoomCode + '_' + myUnoSeatIndex + '_' + currentUser.uid;
+            roomSeatEmojiTracks[trackKey] = { id: emojiId, lastAt: now, localStart: Date.now() };
+            update(ref(rtdb, UNO_ROOM_PATH + '/seats/seat_' + myUnoSeatIndex), {
+              emoji: emojiId,
+              emojiAt: now
+            }).catch(() => {});
+          }
+        }
+
+        window._sendActiveRoomEmoji = function (emojiId) {
+          if (elMusicModal && !elMusicModal.classList.contains('hidden') && activeMusicRoomCode) {
+            sendRoomEmoji('music', emojiId);
+          } else if (elCinemaModal && !elCinemaModal.classList.contains('hidden') && activeCinemaRoomCode) {
+            sendRoomEmoji('cinema', emojiId);
+          } else if (elUnoModal && !elUnoModal.classList.contains('hidden') && activeUnoRoomCode) {
+            sendRoomEmoji('uno', emojiId);
+          }
+        };
 
         function destroyMusicYtPlayer() {
           if (musicYtInstance) {
@@ -10499,6 +10797,7 @@
               const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none', hand: 'none' };
               cv._animCos = cos;
               card.appendChild(cv);
+              attachSeatEmojiOverlay(card, 'music_' + activeMusicRoomCode, i, seatData);
               if (typeof window.drawMouseCharacterRef === 'function') {
                 const cctx = cv.getContext('2d');
                 if (cctx) {
@@ -11455,6 +11754,7 @@
             const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none', hand: 'none' };
             cv._animCos = cos;
             card.appendChild(cv);
+            attachSeatEmojiOverlay(card, 'cinema_' + activeCinemaRoomCode, idx, seatData);
             if (typeof window.drawMouseCharacterRef === 'function') {
               const cctx = cv.getContext('2d');
               if (cctx) {
@@ -12107,6 +12407,7 @@
               const cos = seatData.cosmetics || { fur: 'brown', hat: 'none', lens: 'none', face: 'none', scarf: 'none', hand: 'none' };
               cv._animCos = cos;
               card.appendChild(cv);
+              attachSeatEmojiOverlay(card, 'uno_' + activeUnoRoomCode, i, seatData);
               if (typeof window.drawMouseCharacterRef === 'function') {
                 const cctx = cv.getContext('2d');
                 if (cctx) {
