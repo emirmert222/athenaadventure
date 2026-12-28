@@ -68,6 +68,43 @@
       z-index: 55;
     }
 
+    #profileModal .panel {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 133, 179, 0.8) rgba(10, 20, 38, 0.65);
+    }
+    #profileModal .panel::-webkit-scrollbar {
+      width: 9px;
+    }
+    #profileModal .panel::-webkit-scrollbar-track {
+      background: rgba(10, 20, 38, 0.65);
+      border-radius: 999px;
+      margin: 16px 0;
+    }
+    #profileModal .panel::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #ff85b3, #e64980);
+      border-radius: 999px;
+      border: 2px solid rgba(10, 20, 38, 0.88);
+    }
+    #profileModal .panel::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #ffb3d1, #ff66c4);
+    }
+
+    #profileTitlesList {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 224, 102, 0.72) rgba(10, 20, 38, 0.5);
+    }
+    #profileTitlesList::-webkit-scrollbar {
+      width: 6px;
+    }
+    #profileTitlesList::-webkit-scrollbar-track {
+      background: rgba(10, 20, 38, 0.5);
+      border-radius: 999px;
+    }
+    #profileTitlesList::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #ffe066, #ff85b3);
+      border-radius: 999px;
+    }
+
     .overlay.intro-bg {
       background: rgba(8, 16, 30, 0.28);
       backdrop-filter: blur(2px);
@@ -1545,6 +1582,24 @@
       flex: 1;
       overflow-y: auto;
       min-height: 0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(212, 163, 115, 0.75) rgba(8, 16, 30, 0.5);
+    }
+    .cafe-list::-webkit-scrollbar {
+      width: 8px;
+    }
+    .cafe-list::-webkit-scrollbar-track {
+      background: rgba(8, 16, 30, 0.52);
+      border-radius: 999px;
+      margin: 6px 0;
+    }
+    .cafe-list::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #ffe066, #d4a373);
+      border-radius: 999px;
+      border: 2px solid rgba(10, 20, 38, 0.85);
+    }
+    .cafe-list::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #fff3bf, #e6b88a);
     }
     .cafe-topic-item {
       padding: 10px 14px;
@@ -2954,6 +3009,46 @@
           </div>
         </div>
 
+        <div style="background:rgba(0,0,0,0.26);border:1.5px solid rgba(255,255,255,0.14);border-radius:16px;padding:12px;margin-bottom:14px">
+          <div style="font-size:0.76rem;font-weight:900;color:#ffe066;text-transform:uppercase;margin-bottom:8px;text-align:center">🏆 En Yüksek Skorlar</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+            <div style="background:rgba(105,219,124,0.12);border:1.5px solid rgba(105,219,124,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#b2f2bb">Souris</div>
+              <div id="profileBestSouris" style="font-size:1rem;font-weight:900;color:#69db7c;margin-top:2px">0</div>
+            </div>
+            <div style="background:rgba(255,133,179,0.12);border:1.5px solid rgba(255,133,179,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#ffd6e8">Athena</div>
+              <div id="profileBestAthena" style="font-size:1rem;font-weight:900;color:#ff85b3;margin-top:2px">0</div>
+            </div>
+            <div style="background:rgba(255,77,109,0.14);border:1.5px solid rgba(255,77,109,0.48);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#ffc9d2">Black_Maliketh</div>
+              <div id="profileBestMaliketh" style="font-size:1rem;font-weight:900;color:#ff4d6d;margin-top:2px">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="background:rgba(0,0,0,0.26);border:1.5px solid rgba(255,255,255,0.14);border-radius:16px;padding:12px;margin-bottom:14px">
+          <div style="font-size:0.76rem;font-weight:900;color:#ffe066;text-transform:uppercase;margin-bottom:8px;text-align:center">⏱️ Geçirilen Vakit</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <div style="background:rgba(212,163,115,0.12);border:1.5px solid rgba(212,163,115,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#faedcd">☕ Café</div>
+              <div id="profileTimeCafe" style="font-size:0.94rem;font-weight:900;color:#e6ccb2;margin-top:2px">0 sn</div>
+            </div>
+            <div style="background:rgba(167,139,250,0.12);border:1.5px solid rgba(167,139,250,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#ede9fe">🎵 Müzik Odası</div>
+              <div id="profileTimeMusic" style="font-size:0.94rem;font-weight:900;color:#c4b5fd;margin-top:2px">0 sn</div>
+            </div>
+            <div style="background:rgba(244,63,94,0.12);border:1.5px solid rgba(244,63,94,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#ffe4e6">🎬 Sinema Odası</div>
+              <div id="profileTimeCinema" style="font-size:0.94rem;font-weight:900;color:#fda4af;margin-top:2px">0 sn</div>
+            </div>
+            <div style="background:rgba(52,211,153,0.12);border:1.5px solid rgba(52,211,153,0.45);border-radius:12px;padding:8px 6px">
+              <div style="font-size:0.68rem;font-weight:800;color:#d1fae5">🃏 UNO Odası</div>
+              <div id="profileTimeUno" style="font-size:0.94rem;font-weight:900;color:#6ee7b7;margin-top:2px">0 sn</div>
+            </div>
+          </div>
+        </div>
+
         <div style="background:rgba(0,0,0,0.26);border:1.5px solid rgba(255,255,255,0.14);border-radius:16px;padding:12px;margin-bottom:16px;text-align:left">
           <div style="font-size:0.76rem;font-weight:900;color:#ffe066;text-transform:uppercase;margin-bottom:8px;text-align:center">👑 Kazanılan Ünvanlar (<span id="profileTitleCount">0</span>)</div>
           <div id="profileTitlesList" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:140px;overflow-y:auto"></div>
@@ -3581,6 +3676,7 @@
           best: { souris: 0, athena: 0, black_maliketh: 0 },
           totalPointsEarned: 0,
           unoPoints: 0,
+          timeSpent: { cafe: 0, music: 0, cinema: 0, uno: 0 },
           unlocked: { souris: true, athena: false, black_maliketh: false },
           sourisName: 'Misafir',
           sourisAvatar: '',
@@ -3672,6 +3768,14 @@
           }
           if (typeof parsed.unoPoints === 'number') {
             this.data.unoPoints = Math.max(this.data.unoPoints || 0, Math.max(0, parsed.unoPoints));
+          }
+          if (parsed.timeSpent && typeof parsed.timeSpent === 'object') {
+            if (!this.data.timeSpent || typeof this.data.timeSpent !== 'object') {
+              this.data.timeSpent = { cafe: 0, music: 0, cinema: 0, uno: 0 };
+            }
+            ['cafe', 'music', 'cinema', 'uno'].forEach((k) => {
+              this.data.timeSpent[k] = Math.max(this.data.timeSpent[k] || 0, Math.max(0, Number(parsed.timeSpent[k]) || 0));
+            });
           }
           if (parsed.unlocked && typeof parsed.unlocked === 'object') {
             this.data.unlocked.souris = true;
@@ -3788,6 +3892,7 @@
             best: { souris: 0, athena: 0, black_maliketh: 0 },
             totalPointsEarned: 0,
             unoPoints: 0,
+            timeSpent: { cafe: 0, music: 0, cinema: 0, uno: 0 },
             unlocked: { souris: true, athena: true, black_maliketh: false },
             sourisName: 'Misafir',
             sourisAvatar: '',
@@ -7765,6 +7870,45 @@
       }
 
       let activeProfilePreviewCos = null;
+      let activeProfileIsOwn = true;
+
+      function formatDurationTR(totalSeconds) {
+        const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        if (sec < 60) return sec + ' sn';
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return h + ' sa ' + m + ' dk ' + s + ' sn';
+        return s > 0 ? (m + ' dk ' + s + ' sn') : (m + ' dk');
+      }
+
+      function getFavoriteRoomBadge(ts) {
+        const t = (ts && typeof ts === 'object') ? ts : {};
+        const rooms = [
+          { val: Number(t.cafe) || 0, label: '☕ Café Oyuncusu' },
+          { val: Number(t.music) || 0, label: '🎵 Müzik Oyuncusu' },
+          { val: Number(t.cinema) || 0, label: '🎬 Sinema Oyuncusu' },
+          { val: Number(t.uno) || 0, label: '🃏 UNO Oyuncusu' }
+        ];
+        let best = rooms[0];
+        for (let i = 1; i < rooms.length; i++) {
+          if (rooms[i].val > best.val) best = rooms[i];
+        }
+        return best.label;
+      }
+
+      function updateProfileTimeDisplay(ts, isOwn) {
+        const t = (ts && typeof ts === 'object') ? ts : {};
+        if (dom.profileTimeCafe) dom.profileTimeCafe.textContent = formatDurationTR(t.cafe);
+        if (dom.profileTimeMusic) dom.profileTimeMusic.textContent = formatDurationTR(t.music);
+        if (dom.profileTimeCinema) dom.profileTimeCinema.textContent = formatDurationTR(t.cinema);
+        if (dom.profileTimeUno) dom.profileTimeUno.textContent = formatDurationTR(t.uno);
+        if (dom.profileAccountBadge) {
+          const isGuest = isOwn && !(window.CloudAccount && window.CloudAccount.isLoggedIn());
+          dom.profileAccountBadge.textContent = isGuest ? 'Misafir Hesap' : getFavoriteRoomBadge(t);
+        }
+      }
+
       function drawProfileMousePreview() {
         if (!dom.profileMousePreview || !activeProfilePreviewCos) return;
         const pctx = dom.profileMousePreview.getContext('2d');
@@ -7792,6 +7936,7 @@
 
       function renderProfileModal(customData) {
         const isOwn = !customData;
+        activeProfileIsOwn = isOwn;
         const data = customData || SaveManager.data || {};
         const username = isOwn ? SaveManager.getSourisName() : (data.username || data.sourisName || 'Oyuncu');
 
@@ -7879,9 +8024,8 @@
           }
         }
         if (dom.profileAccountBadge) {
-          dom.profileAccountBadge.textContent = isOwn
-            ? ((window.CloudAccount && window.CloudAccount.isLoggedIn()) ? '☁️ Bulut Hesabı Aktif' : 'Misafir Hesap')
-            : '☕ Café Oyuncusu';
+          const isGuest = isOwn && !(window.CloudAccount && window.CloudAccount.isLoggedIn());
+          dom.profileAccountBadge.textContent = isGuest ? 'Misafir Hesap' : getFavoriteRoomBadge(data.timeSpent);
         }
         const totalCheese = (Number(data.sourisTotalCheese) || 0) + (Number(data.athenaTotalCheese) || 0);
         if (dom.profileTotalCheese) dom.profileTotalCheese.textContent = '🧀 ' + fmtTR(totalCheese);
@@ -7891,6 +8035,7 @@
         if (dom.profileBestSouris) dom.profileBestSouris.textContent = fmtTR(best.souris || 0);
         if (dom.profileBestAthena) dom.profileBestAthena.textContent = fmtTR(best.athena || 0);
         if (dom.profileBestMaliketh) dom.profileBestMaliketh.textContent = fmtTR(best.black_maliketh || 0);
+        updateProfileTimeDisplay(data.timeSpent, isOwn);
 
         const earned = isOwn ? SaveManager.getSourisEarnedTitles() : (Array.isArray(data.sourisEarnedTitles) ? data.sourisEarnedTitles : ['minik_fare']);
         const allEarnedTitles = earned.map(function (tid) {
@@ -8331,7 +8476,7 @@
           'accountModal', 'btnCloseAccount',
           'profileModal', 'profileAvatarPreview', 'profileMousePreview', 'profileAvatarControls', 'profileAvatarInput',
           'btnRemoveAvatar', 'profileUsername', 'profileTitleBadge', 'profileSoulmateBadge', 'profileAccountBadge', 'profileTotalCheese', 'profileTotalPoints', 'profileUnoPoints',
-          'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
+          'profileBestSouris', 'profileBestAthena', 'profileBestMaliketh', 'profileTimeCafe', 'profileTimeMusic', 'profileTimeCinema', 'profileTimeUno', 'profileTitleCount', 'profileTitlesList', 'btnCloseProfile',
           'cafeModal',
           'musicRoomModal',
           'cinemaRoomModal',
@@ -8911,6 +9056,80 @@
         initStarsAndSnow();
         syncOverlays();
         syncSelectUI();
+
+        // Café, Müzik, Sinema ve UNO odalarında geçirilen vakti takip et
+        let timeSaveTick = 0;
+        let lastTrackedRoom = null;
+        let lastTimeTickAt = Date.now();
+        let timeCarryMs = 0;
+
+        function getActiveTrackedRoomKey() {
+          const cafeEl = document.getElementById('cafeModal');
+          const musicEl = document.getElementById('musicRoomModal');
+          const musicActiveEl = document.getElementById('musicRoomActiveWrap');
+          const cinemaEl = document.getElementById('cinemaRoomModal');
+          const cinemaActiveEl = document.getElementById('cinemaRoomActiveWrap');
+          const unoEl = document.getElementById('unoModal');
+          const unoActiveEl = document.getElementById('unoRoomActiveWrap');
+
+          if (cafeEl && !cafeEl.classList.contains('hidden')) return 'cafe';
+          if (musicEl && !musicEl.classList.contains('hidden') && musicActiveEl && !musicActiveEl.classList.contains('hidden')) return 'music';
+          if (cinemaEl && !cinemaEl.classList.contains('hidden') && cinemaActiveEl && !cinemaActiveEl.classList.contains('hidden')) return 'cinema';
+          if (unoEl && !unoEl.classList.contains('hidden') && unoActiveEl && !unoActiveEl.classList.contains('hidden')) return 'uno';
+          return null;
+        }
+
+        function tickActiveRoomTime(forceSave) {
+          const now = Date.now();
+          const deltaMs = Math.max(0, now - lastTimeTickAt);
+          lastTimeTickAt = now;
+
+          const activeKey = getActiveTrackedRoomKey();
+          if (activeKey) {
+            if (lastTrackedRoom === activeKey) {
+              timeCarryMs += deltaMs;
+              const addSec = Math.floor(timeCarryMs / 1000);
+              if (addSec > 0) {
+                timeCarryMs -= addSec * 1000;
+                if (!SaveManager.data.timeSpent || typeof SaveManager.data.timeSpent !== 'object') {
+                  SaveManager.data.timeSpent = { cafe: 0, music: 0, cinema: 0, uno: 0 };
+                }
+                SaveManager.data.timeSpent[activeKey] = (Number(SaveManager.data.timeSpent[activeKey]) || 0) + addSec;
+                timeSaveTick += addSec;
+              }
+            } else {
+              lastTrackedRoom = activeKey;
+              timeCarryMs = 0;
+            }
+
+            if (forceSave || timeSaveTick >= 10) {
+              timeSaveTick = 0;
+              SaveManager.save();
+            }
+            if (dom.profileModal && !dom.profileModal.classList.contains('hidden') && activeProfileIsOwn) {
+              updateProfileTimeDisplay(SaveManager.data.timeSpent, true);
+            }
+          } else {
+            lastTrackedRoom = null;
+            timeCarryMs = 0;
+            if (timeSaveTick > 0 || forceSave) {
+              timeSaveTick = 0;
+              SaveManager.save();
+            }
+          }
+        }
+
+        window.setInterval(function () {
+          tickActiveRoomTime(false);
+        }, 1000);
+
+        document.addEventListener('visibilitychange', function () {
+          tickActiveRoomTime(document.hidden);
+        });
+        window.addEventListener('pagehide', function () {
+          tickActiveRoomTime(true);
+        });
+
         window.requestAnimationFrame(gameLoop);
       };
     })();
