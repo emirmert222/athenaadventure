@@ -2975,6 +2975,10 @@
         </div>
         <div id="cafeStatusBar" style="padding:5px 14px;font-size:0.74rem;font-weight:800;background:rgba(0,0,0,0.28);border-bottom:1px solid rgba(255,255,255,0.1);color:#bae6fd;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
           <span id="cafeStatusText">🟡 Sunucuya bağlanılıyor...</span>
+          <span id="cafeRadioBadge" style="display:inline-flex;align-items:center;gap:6px;color:#fde68a;font-size:0.72rem;font-weight:800;white-space:nowrap;">
+            <span id="cafeRadioText">📻 Pal Nostalji</span>
+            <button type="button" id="btnCafeRadioMute" title="Radyo Sesi" style="border:1px solid rgba(253,230,138,0.45);background:rgba(253,230,138,0.12);color:#fde68a;border-radius:8px;padding:1px 6px;font-size:0.72rem;font-weight:900;cursor:pointer;">🔊</button>
+          </span>
         </div>
         <div class="cafe-body">
           <!-- Sol: Konular -->
@@ -9254,6 +9258,7 @@
               currentUser = null;
               cloudLoadedForUid = null;
               stopCafeListener();
+              if (typeof stopCafeRadio === 'function') stopCafeRadio();
               if (typeof stopSocialSystem === 'function') stopSocialSystem();
               if (elCafeModal) elCafeModal.classList.add('hidden');
               if (typeof leaveCinemaRoom === 'function') leaveCinemaRoom();
@@ -9462,6 +9467,8 @@
         const btnCafeClose = document.getElementById('btnCafeClose');
         const btnCafeRefresh = document.getElementById('btnCafeRefresh');
         const elCafeStatus = document.getElementById('cafeStatusText');
+        const elCafeRadioText = document.getElementById('cafeRadioText');
+        const btnCafeRadioMute = document.getElementById('btnCafeRadioMute');
         const elCafeTopics = document.getElementById('cafeTopicsList');
         const elCafeMessages = document.getElementById('cafeMessagesList');
         const btnCafeCreateTopic = document.getElementById('btnCafeCreateTopic');
@@ -9479,6 +9486,152 @@
         let unsubCafe = null;
         let cafeMsgCooldownUntil = 0;
         let cafeTimerInterval = null;
+
+        // --- Café Canlı Radyo (Radyo Pal Nostalji) ---
+        const CAFE_RADIO_STREAMS = [
+          'https://moondigitaledge.radyotvonline.net/palnostalji/playlist.m3u8',
+          'https://moondigitalmaster.radyotvonline.net/palnostalji/playlist.m3u8'
+        ];
+        let cafeRadioAudio = null;
+        let cafeRadioHls = null;
+        let cafeRadioActive = false;
+        let cafeRadioMuted = false;
+
+        function setCafeRadioLabel(txt) {
+          if (elCafeRadioText) elCafeRadioText.textContent = txt;
+        }
+
+        function loadHlsLibrary() {
+          if (window.Hls) return Promise.resolve(window.Hls);
+          if (!window._hlsLibPromise) {
+            window._hlsLibPromise = new Promise((resolve) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1';
+              s.onload = () => resolve(window.Hls || null);
+              s.onerror = () => {
+                window._hlsLibPromise = null;
+                resolve(null);
+              };
+              document.head.appendChild(s);
+            });
+          }
+          return window._hlsLibPromise;
+        }
+
+        function stopCafeRadio() {
+          cafeRadioActive = false;
+          if (cafeRadioHls) {
+            try { cafeRadioHls.destroy(); } catch (e) {}
+            cafeRadioHls = null;
+          }
+          if (cafeRadioAudio) {
+            try {
+              cafeRadioAudio.pause();
+              cafeRadioAudio.removeAttribute('src');
+              cafeRadioAudio.load();
+            } catch (e) {}
+          }
+          setCafeRadioLabel('📻 Pal Nostalji');
+        }
+
+        async function playCafeRadioStream(streamIdx) {
+          if (!cafeRadioActive) return;
+          const url = CAFE_RADIO_STREAMS[streamIdx];
+          if (!url) {
+            setCafeRadioLabel('📻 Pal Nostalji (Bağlanılamadı)');
+            return;
+          }
+          if (!cafeRadioAudio) {
+            cafeRadioAudio = new Audio();
+            cafeRadioAudio.preload = 'none';
+            cafeRadioAudio.volume = 0.55;
+          }
+          cafeRadioAudio.muted = cafeRadioMuted;
+
+          if (cafeRadioHls) {
+            try { cafeRadioHls.destroy(); } catch (e) {}
+            cafeRadioHls = null;
+          }
+
+          setCafeRadioLabel('📻 Pal Nostalji · Bağlanıyor...');
+          const HlsLib = await loadHlsLibrary();
+          if (!cafeRadioActive) return;
+
+          if (HlsLib && typeof HlsLib.isSupported === 'function' && HlsLib.isSupported()) {
+            const hls = new HlsLib({ enableWorker: true, lowLatencyMode: true });
+            cafeRadioHls = hls;
+            hls.loadSource(url);
+            hls.attachMedia(cafeRadioAudio);
+            hls.on(HlsLib.Events.MANIFEST_PARSED, () => {
+              if (!cafeRadioActive) return;
+              const p = cafeRadioAudio.play();
+              if (p && typeof p.then === 'function') {
+                p.then(() => {
+                  if (cafeRadioActive) setCafeRadioLabel('📻 Pal Nostalji · Canlı');
+                }).catch(() => {
+                  if (cafeRadioActive) setCafeRadioLabel('📻 Pal Nostalji (Başlatmak için 🔊)');
+                });
+              } else {
+                setCafeRadioLabel('📻 Pal Nostalji · Canlı');
+              }
+            });
+            hls.on(HlsLib.Events.ERROR, (ev, data) => {
+              if (data && data.fatal && cafeRadioActive) {
+                try { hls.destroy(); } catch (e) {}
+                if (cafeRadioHls === hls) cafeRadioHls = null;
+                if (streamIdx + 1 < CAFE_RADIO_STREAMS.length) {
+                  playCafeRadioStream(streamIdx + 1);
+                } else {
+                  setCafeRadioLabel('📻 Pal Nostalji (Yayın Hatası)');
+                }
+              }
+            });
+          } else if (cafeRadioAudio.canPlayType('application/vnd.apple.mpegurl')) {
+            cafeRadioAudio.src = url;
+            const p = cafeRadioAudio.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                if (cafeRadioActive) setCafeRadioLabel('📻 Pal Nostalji · Canlı');
+              }).catch(() => {
+                if (streamIdx + 1 < CAFE_RADIO_STREAMS.length) {
+                  playCafeRadioStream(streamIdx + 1);
+                } else if (cafeRadioActive) {
+                  setCafeRadioLabel('📻 Pal Nostalji (Başlatmak için 🔊)');
+                }
+              });
+            }
+          } else {
+            setCafeRadioLabel('📻 Pal Nostalji (Desteklenmiyor)');
+          }
+        }
+
+        function startCafeRadio() {
+          if (cafeRadioActive) return;
+          cafeRadioActive = true;
+          playCafeRadioStream(0);
+        }
+
+        if (btnCafeRadioMute) {
+          btnCafeRadioMute.addEventListener('click', () => {
+            if (!cafeRadioActive) {
+              startCafeRadio();
+              return;
+            }
+            if (cafeRadioAudio && cafeRadioAudio.paused) {
+              cafeRadioMuted = false;
+              cafeRadioAudio.muted = false;
+              btnCafeRadioMute.textContent = '🔊';
+              const p = cafeRadioAudio.play();
+              if (p && typeof p.then === 'function') {
+                p.then(() => setCafeRadioLabel('📻 Pal Nostalji · Canlı')).catch(() => {});
+              }
+              return;
+            }
+            cafeRadioMuted = !cafeRadioMuted;
+            if (cafeRadioAudio) cafeRadioAudio.muted = cafeRadioMuted;
+            btnCafeRadioMute.textContent = cafeRadioMuted ? '🔇' : '🔊';
+          });
+        }
 
         function setCafeStatus(txt) {
           if (elCafeStatus) elCafeStatus.textContent = txt;
@@ -9814,12 +9967,14 @@
             if (!isRealAccount(currentUser)) return;
             if (elCafeModal) elCafeModal.classList.remove('hidden');
             startCafeListener();
+            startCafeRadio();
           });
         }
         if (btnCafeClose) {
           btnCafeClose.addEventListener('click', () => {
             if (elCafeModal) elCafeModal.classList.add('hidden');
             stopCafeListener();
+            stopCafeRadio();
           });
         }
         if (btnCafeRefresh) {
